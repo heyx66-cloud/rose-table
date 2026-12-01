@@ -1,0 +1,71 @@
+.coven-room {
+  --table-image: url("./walnut.jpg");
+  --portrait-image: url("./hoods.png");
+  --brass: #c6a774;
+}
+
+.coven-table {
+  border: 3px solid #593924;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 47% 26%, #ffd09128, transparent 56%),
+    radial-gradient(ellipse at 50% 49%, transparent 20%, #150b06a6 100%),
+    var(--table-image) center / cover #482b1c;
+  box-shadow:
+    0 20px 28px #060403c9,
+    0 0 0 1px #ecc08273,
+    0 0 0 6px #2a190e,
+    0 0 0 7px #b1865678,
+    inset 0 0 21px #160b08bb;
+}
+
+.coven-portrait {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--portrait-image) var(--robe-x, 0%) var(--robe-y, 0%) / 500% 200% no-repeat;
+  filter: drop-shadow(0 4px 5px #080503cc);
+}
+
+[data-robe="2"], [data-robe="7"] { --robe-x: 25%; }
+[data-robe="3"], [data-robe="8"] { --robe-x: 50%; }
+[data-robe="4"], [data-robe="9"] { --robe-x: 75%; }
+[data-robe="5"], [data-robe="10"] { --robe-x: 100%; }
+[data-robe="6"], [data-robe="7"], [data-robe="8"], [data-robe="9"], [data-robe="10"] { --robe-y: 100%; }
+
+.hood-eyes {
+  position: absolute;
+  inset: 31% 0 auto;
+  height: 3px;
+  opacity: 0;
+  transition: opacity .26s ease;
+  pointer-events: none;
+}
+
+.hood-eyes::before, .hood-eyes::after {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 2px;
+  border-radius: 50%;
+  background: #dd921e;
+  box-shadow: 0 0 3px #dd921e73;
+}
+
+.hood-eyes::before { left: calc(42% - 1.5px); }
+.hood-eyes::after { left: calc(58% - 1.5px); }
+[data-night-visible="true"] .hood-eyes { opacity: 1; transition-delay: .13s; }
+
+.seat-plaque {
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  height: 18px;
+  padding-inline: 4px;
+  border: 1px solid #c6a774;
+  border-radius: 50%;
+  background: linear-gradient(#e5c48f, #ac814e);
+  box-shadow: 0 1px 3px #120b06, inset 0 0 0 1px #5e3b28b8;
+  color: #211309;
+  font: 700 11px/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
