@@ -198,6 +198,10 @@ footer button { flex: 1 1 0; }
     top: auto; bottom: 14px; left: 42%;
     padding: 1px 3px; font-size: .61rem;
   }
+  #arena[data-dense="true"] .seat-plaque {
+    top: -2px; bottom: auto; right: -4px;
+    min-width: 20px; height: 15px; padding-inline: 2px; font-size: 9px;
+  }
   #arena[data-dense="true"][data-ended="true"] .seat-status:not(:empty) { bottom: 28px; }
 }
 #arena .table-center { align-content: safe center; }
