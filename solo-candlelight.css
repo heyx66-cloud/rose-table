@@ -97,6 +97,9 @@ button, input, select { font: inherit; touch-action: manipulation; }
 .fan .card { width: clamp(37px, 10.5vw, 59px); margin-inline: -2px; transform: rotate(var(--angle)); transform-origin: center bottom; touch-action: none; }
 .peek-zone { text-align: center; font-size: .8rem; color: #f3debc; border: 1px dashed #bd905c; border-radius: 6px; margin-top: 5px; padding: 5px; }
 .peek-card { display: block; margin: 3px auto; touch-action: none; cursor: grab; }
+.controls:has(#peek-card) { display: flex; flex-direction: column; }
+.controls:has(#peek-card) .hand-dock { order: 1; }
+.controls:has(#peek-card) #history { order: 2; }
 .pop, .peek-card { animation: reveal .35s ease-out both; }
 @keyframes reveal { from { transform: perspective(450px) rotateY(82deg); opacity: .5; } }
 footer { margin-top: 4px; }
@@ -115,6 +118,8 @@ footer button { flex: 1 1 0; }
   #arena[data-dense="true"] .table-hud { gap: 3px; }
   #arena[data-dense="true"] .table-center:has(.public-cards > *) { gap: 3px; }
   #arena[data-dense="true"] .table-center:has(.public-cards > *) .round-label { font-size: 1rem; }
+  #arena[data-dense="true"] .crystal-trail { display: flex; max-width: min(78%, 142px); gap: 2px; font-size: .61rem; }
+  #arena[data-dense="true"] .crystal-trail li { padding: 2px 3px; }
   #arena[data-dense="true"] .public-cards > .card { width: clamp(19px, 5.5svh, 25px); }
   #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) { width: 105px; }
   #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) > .card { width: 100%; }
