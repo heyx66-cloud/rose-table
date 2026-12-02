@@ -30,8 +30,9 @@
     <a href="https://blades-rose-friends-room.archer1124.chatgpt.site/"><span><strong>进入好友房</strong><small>5–10 人联机</small></span><i aria-hidden="true">→</i></a>
   </section>
 </main>
-<script type="module">
-  import { privateCardFragment } from './table-art/first-person.js';
-  if (privateCardFragment()) for (const entry of document.querySelectorAll('main a')) entry.hash = privateCardFragment();
+<script>
+  if (/^#cards=[A-Za-z0-9_-]{43}$/.test(location.hash)) {
+    for (const entry of document.querySelectorAll('main a')) entry.hash = location.hash;
+  }
 </script>
 </html>
