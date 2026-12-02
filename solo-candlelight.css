@@ -116,8 +116,6 @@ footer button { flex: 1 1 0; }
   #arena[data-dense="true"] .table-hud { gap: 3px; }
   #arena[data-dense="true"] .table-center:has(.public-cards > *) { gap: 3px; }
   #arena[data-dense="true"] .table-center:has(.public-cards > *) .round-label { font-size: 1rem; }
-  #arena[data-dense="true"] .crystal-trail { display: flex; max-width: min(78%, 142px); gap: 2px; font-size: .61rem; }
-  #arena[data-dense="true"] .crystal-trail li { padding: 2px 3px; }
   #arena[data-dense="true"] .public-cards > .card { width: clamp(19px, 5.5svh, 25px); }
   #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) { width: 90px; }
   #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) > .card { width: 100%; }

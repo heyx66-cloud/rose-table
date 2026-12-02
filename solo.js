@@ -1,7 +1,7 @@
 import {
   arrangeSeat, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=2';
-import { createSoloTable } from './solo-table.mjs?v=2';
+} from './table-art/first-person.js?v=3';
+import { createSoloTable } from './solo-table.mjs?v=3';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -215,7 +215,7 @@ function render() {
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
   paintBudSlots($('score'), board);
-  paintCrystals($('crystal-trail'), board.usedCrystals);
+  paintCrystals($('crystal-trail'), board);
   const nightHint = $('night-indicator');
   nightHint.textContent = nightStatus(board);
   nightHint.hidden = !nightHint.textContent;

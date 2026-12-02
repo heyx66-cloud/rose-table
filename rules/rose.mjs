@@ -5,6 +5,7 @@ const blades = ['double', 'dark', 'great'];
 const buds = ['bishop', 'believer'];
 const awake = ['rose', 'bishop', 'double', 'great'];
 const NIGHT_CUE_MS = 3600;
+const MOON_REVEAL_MS = 1850;
 // Printed board targets in seat-count order: sacrifices, deaths.
 function boardGoals(count) {
   return [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]][count - 5];
@@ -43,6 +44,7 @@ function tickRose(m, now) {
   const audience = recognitionSeats(m);
   // An in-progress room may already have every eligible reply under the previous all-seat rule.
   if (audience?.every(i => m.replies[i]?.phase === m.phase)) return finishRecognition(m);
+  if (m.step.kind === 'crystalCue' && now >= m.step.until) return nightPreparation(m, 'darkNight');
   if (m.step.kind !== 'nightCue' || now < m.step.until) return;
   const kind = m.step.night;
   const step = acknowledge(m, kind, kind === 'night' ? '入夜互认' : '暗刃之夜', '确认已认人');
@@ -74,7 +76,7 @@ function passCoin(m) {
   const remaining = allSeats(m).filter(i => m.crystals[i] !== null && i !== m.coin);
   return chooseSeat(m,'coin','传递奉献硬币',m.coin,'将硬币交给一位还有水晶的玩家。',remaining);
 }
-function beginSpell(m, target) {
+function beginSpell(m, target, now) {
   m.coin = target;
   m.spell = m.crystals[target];
   (m.usedCrystals ??= []).push(m.spell);
@@ -107,7 +109,7 @@ function beginSpell(m, target) {
       break;
     case 7: return chooseSeat(m,'target',label,target,'将幽魂交给哪一席？',others);
     case 8: m.forced = [left,right]; break;
-    case 9: return nightPreparation(m, 'darkNight');
+    case 9: return {kind:'crystalCue', label, prompts:seats.map(() => null), duration:MOON_REVEAL_MS, until:now + MOON_REVEAL_MS};
   }
   return playStep(m);
 }
@@ -181,7 +183,7 @@ function advanceRose(m, actor, choice, now) {
     if (!(audience ?? allSeats(m)).every(i => i === actor || m.replies[i]?.phase === m.phase)) return {};
     if (audience) next = finishRecognition(m);
     else { m.round++; next = passCoin(m); }
-  } else if (kind === 'coin') next = beginSpell(m,number);
+  } else if (kind === 'coin') next = beginSpell(m,number,now);
   else if (kind === 'linkFirst') {
     m.linked = [number];
     next = chooseSeat(m,'linkSecond','联结',actor,'选择另一位联结对象。',allSeats(m).filter(i => i!==number && m.hands[i].length));
@@ -231,6 +233,7 @@ function roseView(m, seat) {
     }),
     ...(m.step.kind === 'nightPrepare' && {nightReady:readyCount(m), nightTotal:seats.length}),
     ...(m.step.kind === 'nightCue' && {nightCue:true}),
+    ...(m.step.kind === 'crystalCue' && {crystalCue:true}),
     ...(['draw','return'].includes(m.step.kind) && seat === m.coin && {peekTarget:m.peekTarget+1}),
     ...(m.step.kind === 'return' && seat === m.coin && {peekCard:m.peekCard}),
     ...(isRevealed && {revealed:m.revealed}),

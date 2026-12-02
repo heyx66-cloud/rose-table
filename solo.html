@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <title>血与刃的白蔷薇 · 单人对局</title>
   <link rel="stylesheet" href="./table-art/candlelight.css?v=2">
-  <link rel="stylesheet" href="./solo-candlelight.css?v=6">
-  <link rel="stylesheet" href="./table-art/first-person.css?v=3">
-  <script type="module" src="./solo.js?v=4"></script>
+  <link rel="stylesheet" href="./solo-candlelight.css?v=7">
+  <link rel="stylesheet" href="./table-art/first-person.css?v=4">
+  <script type="module" src="./solo.js?v=5"></script>
 </head>
 <body>
   <main class="game coven-room first-person" data-visual="candlelight">
@@ -29,7 +29,7 @@
         <div class="table-progress" id="score"></div>
         <div class="table-center" id="mid">
           <strong class="round-label" id="phase"></strong>
-          <ul class="crystal-trail" id="crystal-trail" aria-label="已用水晶" hidden></ul>
+          <div class="crystal-rack" id="crystal-trail" role="group" aria-label="已公开的水晶" hidden></div>
           <div class="public-cards" id="public-cards" aria-label="公开牌面"></div>
         </div>
         <p class="night-indicator" id="night-indicator" role="status" hidden></p>
