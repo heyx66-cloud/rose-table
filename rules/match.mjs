@@ -31,7 +31,7 @@ export function applyMatchChoice(match, profile, seat, input, now = Date.now()) 
   const previous = match.replies[seat];
   if (previous?.phase === input.phase && previous.choice === input.choice) return 'replay';
   if (match.phase !== input.phase) return 'oldPhase';
-  const prompt = match.step.prompts[seat];
+  const prompt = promptForSeat(match, seat, profile);
   if (!prompt || !prompt.choices.some(choice => choice.id === input.choice)) return 'forbiddenChoice';
   if (previous?.phase === match.phase) return 'alreadyChosen';
 
@@ -46,6 +46,10 @@ export function applyMatchChoice(match, profile, seat, input, now = Date.now()) 
   return 'accepted';
 }
 
+function promptForSeat(match, seat, profile) {
+  return profile?.canRespond && !profile.canRespond(match, seat) ? null : match.step.prompts[seat];
+}
+
 export function advanceMatchClock(match, profile, now) {
   const next = profile.tick?.(match, now);
   if (!next) return false;
@@ -55,7 +59,7 @@ export function advanceMatchClock(match, profile, now) {
 }
 
 export function matchView(match, seat, profile) {
-  const prompt = match.step.prompts[seat];
+  const prompt = promptForSeat(match, seat, profile);
   const handled = match.replies[seat]?.phase === match.phase;
   return {
     ...profile?.view?.(match, seat),

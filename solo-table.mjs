@@ -1,5 +1,5 @@
-import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex } from './rules/match.mjs';
-import { roseProfile } from './rules/rose.mjs';
+import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex } from './rules/match.mjs?v=2';
+import { roseProfile } from './rules/rose.mjs?v=2';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -48,22 +48,28 @@ function chooseBotChoice(view, memory, seat) {
   return pool[randomIndex(pool.length)].id;
 }
 
-export function createSoloTable(count, onChange) {
-  const match = newMatch(roseProfile, count);
-  const memories = Array.from({ length: count - 1 }, () => ({
-    eyes: new Set(), flowers: new Set(), blades: new Set(),
+export function createSoloTable(count, onChange, saved) {
+  const match = saved?.match ?? newMatch(roseProfile, count);
+  const memories = Array.from({ length: count - 1 }, (_, i) => ({
+    eyes: new Set(saved?.memories[i]?.eyes),
+    flowers: new Set(saved?.memories[i]?.flowers),
+    blades: new Set(saved?.memories[i]?.blades),
   }));
   let timer;
   let stopped = false;
 
   const view = () => matchView(match, 0, roseProfile);
+  const snapshot = () => ({ match, memories: memories.map(({eyes, flowers, blades}) => ({
+    eyes: [...eyes], flowers: [...flowers], blades: [...blades],
+  })) });
 
   function botTurn(batchOnly = false) {
     for (const [index, memory] of memories.entries()) {
       const seat = index + 1;
       const own = matchView(match, seat, roseProfile);
       if (!own.prompt) continue;
-      const canBatch = own.prompt.choices.length === 1 && ['ready', 'ack'].includes(own.prompt.choices[0].id);
+      const canBatch = own.prompt.choices.length === 1 && ['ready', 'ack'].includes(own.prompt.choices[0].id) &&
+        (!own.board.night || Boolean(view().board.recognitionTotal));
       if (batchOnly && !canBatch) return false;
       const choice = chooseBotChoice(own, memory, seat + 1);
       if (applyMatchChoice(match, roseProfile, seat, { phase: own.phase, choice }) === 'accepted') return true;
@@ -75,7 +81,7 @@ export function createSoloTable(count, onChange) {
     // Acknowledgements from computers can share one frame. A player prompt is never automated.
     while (botTurn(true)) { /* Consume ready/ack prompts. */ }
     const own = view();
-    onChange(own);
+    onChange(own, snapshot());
     if (stopped) return;
     if (match.step.until !== undefined) {
       timer = setTimeout(() => {

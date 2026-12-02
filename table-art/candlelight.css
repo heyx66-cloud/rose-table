@@ -20,6 +20,7 @@
 }
 
 .coven-portrait {
+  position: relative;
   display: block;
   aspect-ratio: 1;
   background: var(--portrait-image) var(--robe-x, 0%) var(--robe-y, 0%) / 500% 200% no-repeat;
@@ -32,10 +33,21 @@
 [data-robe="5"], [data-robe="10"] { --robe-x: 100%; }
 [data-robe="6"], [data-robe="7"], [data-robe="8"], [data-robe="9"], [data-robe="10"] { --robe-y: 100%; }
 
+/* Eye centers as percentages of each 160 × 160 portrait cell. */
+[data-robe="1"] { --eye-x: 52%; --eye-y: 34%; --eye-gap: 5.6%; }
+[data-robe="2"] { --eye-x: 51%; --eye-y: 35%; --eye-gap: 5.6%; }
+[data-robe="3"] { --eye-x: 50%; --eye-y: 33%; --eye-gap: 5.6%; }
+[data-robe="4"] { --eye-x: 49%; --eye-y: 34%; --eye-gap: 5.6%; }
+[data-robe="5"] { --eye-x: 47%; --eye-y: 35%; --eye-gap: 5.6%; }
+[data-robe="6"] { --eye-x: 52%; --eye-y: 36%; --eye-gap: 5.6%; }
+[data-robe="7"] { --eye-x: 51%; --eye-y: 34%; --eye-gap: 5.6%; }
+[data-robe="8"] { --eye-x: 50%; --eye-y: 35%; --eye-gap: 5.6%; }
+[data-robe="9"] { --eye-x: 48%; --eye-y: 35%; --eye-gap: 5.6%; }
+[data-robe="10"] { --eye-x: 47%; --eye-y: 36%; --eye-gap: 5.6%; }
+
 .hood-eyes {
   position: absolute;
-  inset: 31% 0 auto;
-  height: 3px;
+  inset: 0;
   opacity: 0;
   transition: opacity .26s ease;
   pointer-events: none;
@@ -44,15 +56,17 @@
 .hood-eyes::before, .hood-eyes::after {
   content: "";
   position: absolute;
-  width: 3px;
-  height: 2px;
+  top: var(--eye-y);
+  width: max(2px, 5%);
+  height: max(1.5px, 3.5%);
+  translate: -50% -50%;
   border-radius: 50%;
   background: #dd921e;
   box-shadow: 0 0 3px #dd921e73;
 }
 
-.hood-eyes::before { left: calc(42% - 1.5px); }
-.hood-eyes::after { left: calc(58% - 1.5px); }
+.hood-eyes::before { left: calc(var(--eye-x) - var(--eye-gap)); }
+.hood-eyes::after { left: calc(var(--eye-x) + var(--eye-gap)); }
 [data-night-visible="true"] .hood-eyes { opacity: 1; transition-delay: .13s; }
 
 .seat-plaque {

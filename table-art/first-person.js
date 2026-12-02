@@ -8,6 +8,32 @@ export function displayName(name) {
   return name.replaceAll('_', '').trim();
 }
 
+export function nightStatus(board) {
+  if (board?.nightCue) return '天黑请闭眼';
+  if (board?.nightTotal) return `准备闭眼 ${board.nightReady}/${board.nightTotal}`;
+  if (board?.recognitionTotal) return `认人确认 ${board.recognitionReady}/${board.recognitionTotal}`;
+  return board?.night ? '闭眼等待' : '';
+}
+
+export function paintSeatPlay(seat, play) {
+  const status = seat.querySelector('.seat-decision');
+  const token = seat.querySelector('.seat-token');
+  const face = play?.face;
+  const kind = face ? 'played' : play;
+  const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
+  if (status.textContent !== label) status.textContent = label;
+  if (seat.dataset.play !== (kind ?? '') || token.dataset.face !== face) {
+    seat.dataset.play = kind ?? '';
+    token.className = 'seat-token';
+    token.replaceChildren();
+    token.removeAttribute('style');
+    delete token.dataset.face;
+    delete token.dataset.family;
+    if (kind === 'played') decorateCard(token, face ?? null);
+  }
+  return face ? `${label}，${face}` : label;
+}
+
 export function paintCrystals(node, numbers = []) {
   const stamp = numbers.join(',');
   if (node.dataset.stamp === stamp) return;
@@ -87,11 +113,8 @@ export function arrangeSeat(node, offset, count) {
   const angle = offset * 2 * Math.PI / count;
   const x = 50 - 38 * Math.sin(angle);
   const y = 48 + 40 * Math.cos(angle);
-  const distance = Math.hypot(50 - x, 48 - y) || 1;
   node.style.left = `${x}%`;
   node.style.top = `${y}%`;
-  node.style.setProperty('--counter-x', `${(50 - x) * 40 / distance}px`);
-  node.style.setProperty('--counter-y', `${(48 - y) * 49 / distance}px`);
 }
 
 export function seatPoint(seat, table) {

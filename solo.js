@@ -1,13 +1,14 @@
 import {
-  arrangeSeat, decorateCard, displayName, installLocalArt, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
-} from './table-art/first-person.js';
-import { createSoloTable } from './solo-table.mjs';
+  arrangeSeat, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=2';
+import { createSoloTable } from './solo-table.mjs?v=2';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ns = 'http://www.w3.org/2000/svg';
 const nicknameKey = 'rose-solo.player-name';
+const sessionKey = 'rose-solo.table.v1';
 const normalizeName = value => displayName(value).normalize('NFC');
 const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
 const nameDialog = $('nickname-dialog');
@@ -31,15 +32,13 @@ try {
 
 function requestName() {
   nameInput.value = nickname;
-  nameInput.setCustomValidity('');
-  $('nickname-cancel').hidden = !nickname;
-  $('nickname-submit').textContent = nickname ? '保存昵称' : '入桌';
   nameDialog.showModal();
 }
 
-function enterTable() {
+function enterTable(saved) {
   $('table-tools').hidden = $('arena').hidden = $('controls').hidden = false;
-  reset();
+  if (saved) $('count').value = saved.match.hands.length;
+  reset(saved);
 }
 
 function paintName(seat, name) {
@@ -48,7 +47,7 @@ function paintName(seat, name) {
   label.title = name;
 }
 
-function reset() {
+function reset(saved) {
   game?.table.stop();
   const count = Number($('count').value);
   $('arena').dataset.dense = String(count >= 8);
@@ -59,12 +58,14 @@ function reset() {
   $('spell-guide').hidden = true;
   $('crystal').setAttribute('aria-expanded', 'false');
   $('lines').removeAttribute('data-points');
-  const table = createSoloTable(count, match => {
+  const table = createSoloTable(count, (match, snapshot) => {
     game.match = match;
     game.selected = null;
+    try { sessionStorage.setItem(sessionKey, JSON.stringify({nickname, ...snapshot})); } catch { /* Storage is optional. */ }
     render();
-  });
-  game = { names, table, started: false, pending: false, selected: null, seats: names.map((name, i) => makeSeat(name, i, count)) };
+  }, saved);
+  game = { names, table, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
+    seats: names.map((name, i) => makeSeat(name, i, count)) };
   table.start();
 }
 
@@ -93,7 +94,7 @@ function paintSeats() {
     const signaling = board.signals.includes(number);
     const linked = board.linked.includes(number);
     const active = number === turn && !board.winner;
-    const played = board.plays[i];
+    const played = paintSeatPlay(node, board.seatPlays?.[i]);
     const seat = board.seats[i];
     node.dataset.nightVisible = String(visible);
     node.dataset.signaling = String(signaling);
@@ -101,9 +102,7 @@ function paintSeats() {
     node.dataset.selected = String(linked || board.peekTarget === number);
     node.dataset.coin = String(number === (preview ?? board.coin));
     node.dataset.coinPreview = String(number === preview);
-    node.dataset.play = played === '已盖牌' ? 'played' : played ? 'passed' : 'waiting';
-    node.querySelector('.seat-token').classList.toggle('paper-back', played === '已盖牌');
-    const status = seat.role ? (i === 0 ? '' : seat.role) : seat.forced && !played ? '必出' : '';
+    const status = seat.role ? (i === 0 ? '' : seat.role) : seat.forced && !board.plays[i] ? '必出' : '';
     node.querySelector('.seat-status').textContent = status;
     const button = node.querySelector('button');
     const canSelect = prompt?.choices.some(({ id }) => id === `seat:${i}`);
@@ -218,8 +217,7 @@ function render() {
   paintBudSlots($('score'), board);
   paintCrystals($('crystal-trail'), board.usedCrystals);
   const nightHint = $('night-indicator');
-  nightHint.textContent = board.nightCue ? '天黑请闭眼'
-    : board.nightTotal ? `准备闭眼 ${board.nightReady}/${board.nightTotal}` : '';
+  nightHint.textContent = nightStatus(board);
   nightHint.hidden = !nightHint.textContent;
   nightHint.classList.toggle('is-cue', Boolean(board.nightCue));
   $('action').replaceChildren();
@@ -244,7 +242,7 @@ function render() {
 
   if (board.winner) {
     $('desc').textContent = `${label} · ${board.history.at(-1)}`;
-    showNext('下一局', 'new-game', reset);
+    showNext('下一局', 'new-game', () => reset());
   } else if (!prompt) {
     if (turn) $('desc').textContent = `${game.names[turn - 1]} · ${label}`;
   } else if (choices.some(({ id }) => id.startsWith('play:'))) {
@@ -268,7 +266,7 @@ function render() {
     const [choice] = choices;
     if (board.night) $('desc').textContent = label;
     if (choice) {
-      const actionLabel = choice.id === 'ack' ? (board.night ? '结束夜晚' : '下一轮') : choice.label;
+      const actionLabel = choice.id === 'ack' ? (board.night ? '确认已认人' : '下一轮') : choice.label;
       showNext(actionLabel, choice.id, () => submit(choice.id));
     }
   }
@@ -376,9 +374,7 @@ crystalEffects.forEach((effect, index) => {
   text.textContent = effect;
   $('crystal-guide').append(number, text);
 });
-$('nickname-edit').onclick = requestName;
-$('nickname-cancel').onclick = () => nameDialog.close();
-nameDialog.addEventListener('cancel', event => { if (!nickname) event.preventDefault(); });
+nameDialog.addEventListener('cancel', event => event.preventDefault());
 nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
 $('nickname-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -391,19 +387,24 @@ $('nickname-form').addEventListener('submit', event => {
   nickname = name;
   try { localStorage.setItem(nicknameKey, nickname); } catch { /* Storage is optional. */ }
   nameDialog.close();
-  if (!game) enterTable();
-  else {
-    game.names[0] = nickname;
-    paintName(game.seats[0], nickname);
-    paintSeats();
-  }
+  enterTable();
 });
 
 const fragment = privateCardFragment();
-if (fragment) document.querySelector('.top h1 a').href = './' + fragment;
+const home = document.querySelector('.top h1 a');
+if (fragment) home.href = './' + fragment;
+home.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  game?.table.stop();
+  try { sessionStorage.removeItem(sessionKey); } catch { /* Storage is optional. */ }
+});
 const layout = new ResizeObserver(paintLinks);
 layout.observe($('arena'));
 layout.observe($('controls'));
 installLocalArt();
-if (nickname) enterTable();
-else requestName();
+let saved;
+try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch { /* Start a new table. */ }
+if (validName(saved?.nickname) && saved.match?.profile === 'rose-rc1-v1' && Array.isArray(saved.memories)) {
+  nickname = saved.nickname;
+  enterTable(saved);
+} else requestName();
