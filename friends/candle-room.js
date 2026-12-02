@@ -1,0 +1,657 @@
+import {
+  arrangeSeat, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
+} from './table-art/first-person.js';
+
+const element = id => document.getElementById(id);
+const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
+const seatKey = code => `br.room.v1.${code}`;
+const lastRoomKey = 'br.room.v1.last';
+const nicknameKey = 'br.room.v1.nickname';
+const createKey = 'br.room.v1.pending';
+const pagesApi = document.querySelector('meta[name="rose-room-api"]')?.content;
+const api = new URL('/api/rooms', pagesApi || location.origin);
+const entryURL = new URL('.', import.meta.url);
+const roomFromURL = pagesApi
+  ? new URL(location.href).searchParams.get('room')
+  : location.pathname.match(/^\/r\/([A-Z2-9]+)$/)?.[1];
+let roomCode = codePattern.test(roomFromURL ?? '') ? roomFromURL : null;
+let view;
+let token;
+let joinMode = Boolean(roomCode);
+let connected = false;
+let polling = false;
+let actionPending = false;
+let actionFailure;
+let timer;
+let copiedTimer;
+let paintedMatch;
+let selectedPlay;
+let selectedSeat;
+let selectionPhase;
+const seatRows = new Map();
+const nicknameInput = element('nickname');
+let nicknameEdited = false;
+let recoveringNickname = false;
+const denseTableRows = {
+  9: [87, 82, 58, 32, 12, 12, 32, 58, 82],
+  10: [87, 83, 60, 37, 14, 11, 14, 37, 60, 83],
+};
+nicknameInput.value = displayName(readKey(nicknameKey) ?? '');
+nicknameInput.addEventListener('input', () => { nicknameEdited = true; });
+installLocalArt();
+document.querySelector('.brand a').href = roomURL();
+new ResizeObserver(() => paintChain(view?.match?.board?.linked)).observe(element('table-stage'));
+element('roster').addEventListener('transitionend', event => {
+  if (event.propertyName === 'top' || event.propertyName === 'left') paintChain(view?.match?.board?.linked);
+});
+
+function setMessage(id, message = '') {
+  const node = element(id);
+  if (node.textContent !== message) node.textContent = message;
+  node.hidden = !message;
+}
+
+function readKey(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function tokenFor(key) {
+  const saved = readKey(key);
+  if (/^[a-f0-9]{64}$/.test(saved ?? '')) return saved;
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const generated = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem(key, generated); } catch {
+    throw new Error('浏览器需要允许本地存储，才能保留你的座位');
+  }
+  return generated;
+}
+
+function roomURL(code) {
+  const url = new URL(entryURL);
+  if (code) {
+    if (pagesApi) url.searchParams.set('room', code);
+    else url.pathname = `/r/${code}`;
+  }
+  url.hash = privateCardFragment();
+  return url.href;
+}
+
+async function request(path, bearer, payload = {}) {
+  let response;
+  try {
+    response = await fetch(api.href + path, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch {
+    throw new Error('连接中断，请再试一次');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.message ?? '房间暂时连不上，请稍后再试');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function recoverLastNickname() {
+  if (recoveringNickname || readKey(nicknameKey)) return;
+  const last = readKey(lastRoomKey);
+  const bearer = codePattern.test(last ?? '') && readKey(seatKey(last));
+  if (!bearer) return;
+  recoveringNickname = true;
+  try {
+    const previous = await request(`/${last}/state`, bearer);
+    if (readKey(nicknameKey)) return;
+    const name = displayName(previous.seats[previous.self.number - 1].nickname);
+    if (!nicknameEdited && !nicknameInput.value) nicknameInput.value = name;
+    localStorage.setItem(nicknameKey, name);
+  } catch { /* An expired room should not block the entry form. */ }
+}
+
+function showEntry(message = '') {
+  element('loading').hidden = true;
+  element('room').hidden = true;
+  element('entrance').hidden = false;
+  element('game-tools').hidden = true;
+  element('shell').classList.remove('night');
+  for (const row of seatRows.values()) row.remove();
+  seatRows.clear();
+  paintMatch();
+  actionFailure = undefined;
+  element('shell').classList.remove('has-room');
+  const manualCode = joinMode && !roomCode;
+  element('room-field').hidden = !manualCode;
+  element('room-code').required = manualCode;
+  element('entry-heading').textContent = joinMode ? '加入房间' : '好友房';
+  element('enter-button').textContent = joinMode ? '加入房间' : '创建私房';
+  element('toggle-entry').textContent = joinMode ? (roomCode ? '返回首页' : '返回建房') : '输入房间码';
+  const last = readKey(lastRoomKey);
+  const resume = element('return-room');
+  resume.hidden = joinMode || !codePattern.test(last ?? '') || !readKey(seatKey(last));
+  if (!resume.hidden) resume.href = roomURL(last);
+  setMessage('entry-error', message);
+  recoverLastNickname();
+}
+
+function selectingCoin() {
+  return view?.match?.label === '传递奉献硬币' && Boolean(view.match.prompt);
+}
+
+function paintRoom() {
+  const own = view.seats.find(seat => seat.number === view.self.number);
+  const count = view.seats.length;
+  const waiting = count < 5 ? `还差 ${5 - count} 人` : `${view.seats.filter(seat => seat.ready).length} / ${count} 人已准备`;
+  element('room-label').textContent = roomCode;
+  element('seat-count').textContent = `${count} / 10`;
+  const running = Boolean(view.match || view.matchUnavailable);
+  const board = view.match?.board;
+  element('shell').classList.toggle('night', Boolean(board?.night || board?.nightCue));
+  element('room').classList.toggle('ritual', Boolean(board));
+  element('room').classList.toggle('first-person', Boolean(board));
+  element('table-stage').classList.toggle('first-person', Boolean(board));
+  element('table-stage').classList.toggle('stage-table', Boolean(board));
+  element('game-tools').hidden = !board;
+  const unavailable = view.matchUnavailable ? '对局暂不可用' : '';
+  setMessage('player-status', board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
+  element('table-center').hidden = Boolean(board);
+  element('live-center').hidden = !board;
+  setMessage('live-round', board ? `第 ${board.round} 轮` : '');
+  setMessage('night-indicator', nightStatus(board));
+  element('night-indicator').classList.toggle('is-cue', Boolean(board?.nightCue));
+  element('phase-title').textContent = unavailable || view.match?.label || '等候阶段';
+  const button = element('ready-button');
+  button.hidden = running;
+  element('room-buttons').hidden = running;
+  button.disabled = actionPending || !connected;
+  button.classList.toggle('is-ready', own.ready);
+  button.textContent = own.ready ? '取消准备' : '我准备好了';
+  const start = element('start-button');
+  start.hidden = !Object.hasOwn(view, 'canStart') || own.number !== 1 || running;
+  start.disabled = !view.canStart || actionPending || !connected;
+  element('room').classList.toggle('has-match', Boolean(view.match));
+  paintMatch();
+  const coinSelection = selectingCoin();
+  const previewCoin = coinSelection && selectedSeat ? Number(selectedSeat.split(':')[1]) + 1 : null;
+  element('table-stage').classList.toggle('passing-coin', coinSelection);
+  const connection = element('connection');
+  const status = connected ? '联机中' : '正在重连';
+  setMessage('game-connection', connected ? '' : status);
+  if (connection.textContent !== status) connection.textContent = status;
+  connection.dataset.online = String(connected);
+
+  for (const seat of view.seats) {
+    let row = seatRows.get(seat.number);
+    if (!row) {
+      row = element('seat-template').content.firstElementChild.cloneNode(true);
+      row.querySelector('.seat-number').textContent = String(seat.number).padStart(2, '0');
+      row.dataset.robe = String(seat.number);
+      row.classList.add('seat-first');
+      row.querySelector('button').addEventListener('click', () => {
+        const choice = view.match?.prompt?.choices.find(item => item.id === `seat:${seat.number - 1}`);
+        if (!choice) return;
+        if (selectingCoin()) {
+          selectedSeat = choice.id;
+          paintRoom();
+        } else takeChoice(choice);
+      });
+      seatRows.set(seat.number, row);
+    }
+    const destination = element(board && seat.number === own.number ? 'viewer-slot' : 'roster');
+    if (row.parentElement !== destination) destination.append(row);
+    row.dataset.self = String(seat.number === own.number);
+    row.dataset.ready = String(seat.ready);
+    row.dataset.online = String(seat.online);
+    const isAwake = Boolean(board?.night && board.eyes.includes(seat.number));
+    const isSignaling = Boolean(board?.night && board.signals?.includes(seat.number));
+    const canSelect = Boolean(view.match?.prompt?.choices.some(choice => choice.id === `seat:${seat.number - 1}`));
+    const seatButton = row.querySelector('.seat-medallion');
+    seatButton.disabled = !canSelect || !connected || actionPending;
+    const nickname = displayName(seat.nickname) || `${seat.number} 号`;
+    seatButton.setAttribute('aria-label', `选择 ${seat.number} 号 · ${nickname}`);
+    if (canSelect && coinSelection) seatButton.setAttribute('aria-pressed', String(seat.number === previewCoin));
+    else seatButton.removeAttribute('aria-pressed');
+    row.dataset.nightVisible = String(isAwake);
+    row.dataset.signaling = String(isSignaling);
+    row.dataset.coin = String(seat.number === (previewCoin ?? board?.coin));
+    row.dataset.coinPreview = String(seat.number === previewCoin);
+    row.dataset.linked = String(board?.linked.includes(seat.number) || false);
+    // Phase-free seating: changing the viewer rotates the occupied seats without reordering them.
+    const offset = (seat.number - own.number + count) % count;
+    const ring = Math.max(count, 5);
+    const angle = offset * Math.PI * 2 / ring;
+    row.dataset.number = String(seat.number);
+    row.dataset.relative = String(offset);
+    if (board) arrangeSeat(row, offset, count);
+    else {
+      row.style.left = `${50 - 39 * Math.sin(angle)}%`;
+      row.style.top = `${denseTableRows[count]?.[offset] ?? 49 + 38 * Math.cos(angle)}%`;
+    }
+    const name = row.querySelector('.seat-name');
+    name.textContent = nickname;
+    name.title = nickname;
+    const active = seat.number === view.match?.turn;
+    row.dataset.active = String(active);
+    const waitingStatus = seat.ready ? '已准备' : seat.number === 1 ? '房主' : '未准备';
+    const publicSeat = board?.seats?.[seat.number - 1];
+    const play = paintSeatPlay(row, board?.seatPlays?.[seat.number - 1]);
+    let matchStatus = publicSeat?.forced && !board.plays[seat.number - 1] ? '必出' : '';
+    if (board?.winner && publicSeat?.role) matchStatus = publicSeat.role;
+    const status = !seat.online ? '暂时离线' : running ? matchStatus : waitingStatus;
+    row.querySelector('.seat-status').textContent = [status, !board && offset === 0 && '我'].filter(Boolean).join(' · ');
+    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', status].filter(Boolean).join('，'));
+  }
+  paintChain(board?.linked);
+}
+
+function paintChain(linked) {
+  const layer = element('table-chain');
+  const [first, second] = (linked || []).map(number => seatRows.get(number));
+  const table = element('table-stage');
+  const points = first && second && table.clientWidth && table.clientHeight
+    ? [...seatPoint(first, table), ...seatPoint(second, table)] : [];
+  if (layer.dataset.points === points.join(' ')) return;
+  layer.dataset.points = points.join(' ');
+  layer.replaceChildren();
+  if (!points.length) return;
+  // Individual oval links keep the chain legible against the grain of the table.
+  const [x1, y1, x2, y2] = points;
+  const dx = x2 - x1, dy = y2 - y1;
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  const steps = Math.max(2, Math.round(Math.hypot(dx, dy) / 2.6));
+  for (let step = 0; step <= steps; step++) {
+    const link = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+    link.setAttribute('transform', `translate(${x1 + dx * step / steps} ${y1 + dy * step / steps}) rotate(${angle})`);
+    link.setAttribute('rx', '2');
+    link.setAttribute('ry', step % 2 ? '.48' : '1.02');
+    layer.append(link);
+  }
+}
+
+function takeChoice(choice) {
+  if (!view?.match?.prompt?.choices.some(item => item.id === choice.id) || actionPending || !connected) return;
+  submitRoom('action', { phase: view.match.phase, choice: choice.id });
+}
+
+function cardFace(card, playChoice) {
+  const item = document.createElement('li');
+  item.className = 'match-card';
+  item.dataset.card = card.id;
+  item.dataset.tone = card.tone;
+  const face = document.createElement(playChoice ? 'button' : 'div');
+  face.className = 'card-face';
+  decorateCard(face, card.label);
+  if (playChoice) {
+    face.type = 'button';
+    face.dataset.playChoice = playChoice.id;
+    face.addEventListener('click', () => {
+      selectedPlay = selectedPlay === playChoice.id ? undefined : playChoice.id;
+      paintMatch();
+    });
+  }
+  item.append(face);
+  return item;
+}
+
+const crystalEffects = [
+  '指定一位有手牌的对手，本轮必须出牌。', '本轮逐席揭牌，公开每张牌的来源。',
+  '右邻随机出一张牌。', '左邻随机出一张牌。',
+  '联结两席，后行动的一席跟随先行动的一席出牌或跳过。', '你在本轮最后行动。',
+  '给另一席一张幽魂。', '左右邻席只要有手牌就必须出牌。',
+  '再次入夜。暗刃能看到白蔷薇与司教闭眼示意的席位。', '全桌行动后，你可让一位对手替换刚出的牌。',
+  '从一位对手手中随机抽看一张，然后归还。', '指定一位有手牌的对手，本轮必须出牌。',
+];
+
+function paintBoard(board) {
+  paintBudSlots(element('match-score'), board);
+  paintCrystals(element('crystal-trail'), board);
+  setMessage('my-role', board?.role);
+  setMessage('my-crystal', board ? (board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书') : '');
+  for (const [id, names, sources] of [['revealed-tray', board?.revealed ?? [], board?.revealedBySeat], ['peek-tray', board?.peekCard ? [board.peekCard] : []]]) {
+    const tray = element(id);
+    const stamp = JSON.stringify([board?.round, names, sources]);
+    if (tray.dataset.stamp === stamp) continue;
+    tray.dataset.stamp = stamp;
+    tray.hidden = !names.length;
+    const cards = names.map((label, index) => {
+      const card = cardFace({id: label, label, tone: 'amber'});
+      if (sources?.[index]) {
+        const source = document.createElement('small');
+        source.textContent = `${sources[index]} 号`;
+        card.append(source);
+      }
+      return card;
+    });
+    (id === 'revealed-tray' ? tray : tray.querySelector('ul')).replaceChildren(...cards);
+  }
+  const guide = element('spell-guide');
+  if (!board) {
+    guide.hidden = true;
+    element('my-crystal').setAttribute('aria-expanded', 'false');
+  }
+  if (!guide.children.length) {
+    crystalEffects.forEach((effect, index) => {
+      const number = document.createElement('dt');
+      number.textContent = String(index + 1);
+      const text = document.createElement('dd');
+      text.textContent = effect;
+      guide.append(number, text);
+    });
+  }
+  Array.from(guide.children).forEach((node, index) => node.classList.toggle('my-spell', Math.floor(index / 2) + 1 === board?.crystal));
+  const record = element('match-history');
+  record.hidden = !board;
+  const inventory = (board?.seats || []).map((seat, index) => {
+    const entry = document.createElement('li');
+    entry.textContent = `${index + 1} 号 · ${seat.count} 张 · ${seat.crystal ? '有水晶' : '已用水晶'}`;
+    return entry;
+  });
+  record.querySelector('.seat-inventory').replaceChildren(...inventory);
+  const entries = (board?.history ?? []).slice().reverse().map(text => {
+    const entry = document.createElement('li');
+    entry.textContent = text;
+    return entry;
+  });
+  record.querySelector('ol').replaceChildren(...entries);
+}
+
+element('my-crystal').addEventListener('click', () => {
+  const guide = element('spell-guide');
+  guide.hidden = !guide.hidden;
+  element('my-crystal').setAttribute('aria-expanded', String(!guide.hidden));
+});
+
+function slideCard(choice, source) {
+  if (actionPending || !connected) return;
+  const target = seatRows.get(view.match.board?.peekTarget)?.querySelector('.seat-medallion');
+  if (target && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const a = target.getBoundingClientRect(), b = source.getBoundingClientRect();
+    const card = document.createElement('i');
+    card.className = 'draw-flight paper-back';
+    document.body.append(card);
+    const position = r => `translate(${r.left + r.width / 2 - 18}px,${r.top + r.height / 2 - 24}px)`;
+    const path = [position(a), position(b)];
+    if (choice.id === 'return') path.reverse();
+    const animation = card.animate(path.map((transform, index) => ({
+      transform: transform + (index ? ' rotate(0deg)' : ' rotate(-12deg)'),
+      opacity: index ? .5 : 1,
+    })), { duration: 370, easing: 'ease-out' });
+    animation.onfinish = animation.oncancel = () => card.remove();
+  }
+  takeChoice(choice);
+}
+
+function bindCardGesture(button, choice) {
+  let drag;
+  button.addEventListener('pointerdown', event => {
+    if (event.button || !event.isPrimary) return;
+    drag = { id: event.pointerId, y: event.clientY };
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener('pointermove', event => {
+    if (drag?.id === event.pointerId) button.style.translate = `0 ${Math.min(52, Math.max(-52, event.clientY - drag.y))}px`;
+  });
+  button.addEventListener('pointercancel', () => { drag = undefined; button.style.translate = ''; });
+  button.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const distance = Math.abs(event.clientY - drag.y);
+    drag = undefined;
+    button.style.translate = '';
+    const overButton = button.contains(document.elementFromPoint(event.clientX, event.clientY));
+    if (distance >= 18 || overButton) slideCard(choice, button);
+  });
+  button.addEventListener('click', event => { if (event.detail === 0) slideCard(choice, button); });
+}
+
+function paintMatch() {
+  const match = view?.match;
+  const panel = element('match-private');
+  panel.hidden = !match;
+  if (selectionPhase !== match?.phase || !match?.prompt) {
+    selectedPlay = undefined;
+    selectedSeat = undefined;
+  }
+  selectionPhase = match?.phase;
+  const signature = JSON.stringify(match ?? null, (key, value) => ['nightReady', 'recognitionReady'].includes(key) ? undefined : value);
+  if (signature !== paintedMatch) {
+    paintedMatch = signature;
+    const decisions = match?.prompt?.choices ?? [];
+    const cards = (match?.hand ?? []).map((card, index) => cardFace(card, decisions.find(item => item.id === `play:${index}`)));
+    element('match-hand').replaceChildren(...cards);
+    paintBoard(match?.board);
+    setMessage('match-notice', match?.board ? (match.board.winner ? match.board.history.at(-1) : '') : match?.notice);
+    const hasSeatChoice = decisions.some(choice => choice.id.startsWith('seat:'));
+    const hasPlayChoice = decisions.some(choice => choice.id.startsWith('play:'));
+    const seatHints = {
+      '传递奉献硬币': '选择接币席位', '联结': '选择另一席', '揭牌前换牌': '选择换牌席位',
+      '水晶 1': '选择必出牌的席位', '水晶 5': '选择第一席', '水晶 7': '选择接收幽魂的席位',
+      '水晶 11': '选择抽牌席位', '水晶 12': '选择必出牌的席位',
+    };
+    const hint = hasSeatChoice ? seatHints[match.label] : match?.board?.recognitionTotal ? match.label : '';
+    setMessage('match-prompt', match?.board ? match.prompt && hint : match?.prompt?.text);
+    const choices = decisions.filter(choice => !match.board || !choice.id.startsWith('seat:') && !choice.id.startsWith('play:')).map(choice => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = 'button primary';
+      node.dataset.choice = choice.id;
+      node.textContent = choice.id === 'pass' ? '不出牌'
+        : choice.id === 'ack' && match.board?.night ? '确认已认人'
+        : choice.id === 'ack' && match.label === '本轮揭牌' ? '下一轮' : choice.label;
+      if (choice.id === 'draw' || choice.id === 'return') {
+        node.classList.add('draw-gesture', 'paper-draw');
+        bindCardGesture(node, choice);
+      } else {
+        node.addEventListener('click', () => takeChoice(choice));
+      }
+      return node;
+    });
+    if (hasPlayChoice) {
+      const confirm = document.createElement('button');
+      confirm.type = 'button';
+      confirm.className = 'button primary';
+      confirm.dataset.choice = 'confirm-play';
+      confirm.textContent = match.label === '替换盖牌' ? '换牌' : '出牌';
+      confirm.addEventListener('click', () => {
+        const selected = view.match?.prompt?.choices.find(choice => choice.id === selectedPlay);
+        if (selected) takeChoice(selected);
+      });
+      choices.push(confirm);
+    }
+    if (selectingCoin()) {
+      const confirm = document.createElement('button');
+      confirm.type = 'button';
+      confirm.className = 'button primary';
+      confirm.dataset.choice = 'confirm-coin';
+      confirm.textContent = '交给';
+      confirm.addEventListener('click', () => {
+        if (selectedSeat) takeChoice({id: selectedSeat});
+      });
+      choices.push(confirm);
+    }
+    element('match-choices').replaceChildren(...choices);
+  }
+  for (const choice of element('match-choices').children) {
+    choice.disabled = actionPending || !connected || choice.dataset.choice === 'confirm-play' && !selectedPlay ||
+      choice.dataset.choice === 'confirm-coin' && !selectedSeat;
+  }
+  for (const card of element('match-hand').querySelectorAll('button')) {
+    card.disabled = actionPending || !connected;
+    card.setAttribute('aria-pressed', String(card.dataset.playChoice === selectedPlay));
+  }
+}
+
+function paintActionFailure() {
+  if (actionFailure && view) {
+    const { operation, payload } = actionFailure;
+    const { match, matchUnavailable } = view;
+    const resolved = matchUnavailable ||
+      (operation === 'start' && match) ||
+      (operation === 'ready' && (match || view.self.readyRevision !== payload.revision)) ||
+      (operation === 'action' && (!match || match.phase !== payload.phase || !match.prompt));
+    if (resolved) actionFailure = undefined;
+  }
+  setMessage('room-error', actionFailure?.message);
+}
+
+function accept(next) {
+  if (view && next.revision < view.revision) return;
+  view = next;
+  connected = true;
+  paintRoom();
+  paintActionFailure();
+}
+
+function showRoom(next) {
+  roomCode = next.room;
+  try {
+    localStorage.setItem(lastRoomKey, roomCode);
+    if (!readKey(nicknameKey)) localStorage.setItem(nicknameKey, next.seats[next.self.number - 1].nickname);
+  } catch {
+    // Viewing a recovered seat need not fail when the browser denies a preference write.
+  }
+  const url = roomURL(roomCode);
+  if (location.href !== url) history.replaceState(null, '', url);
+  element('entry-form').reset();
+  element('entrance').hidden = true;
+  element('loading').hidden = true;
+  element('room').hidden = false;
+  element('shell').classList.add('has-room');
+  accept(next);
+  schedulePoll(1200);
+}
+
+function schedulePoll(milliseconds = document.hidden ? 12_000
+  : (view?.match?.board?.nightCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
+  clearTimeout(timer);
+  timer = setTimeout(poll, milliseconds);
+}
+
+async function poll() {
+  if (!view || polling) return;
+  polling = true;
+  try {
+    accept(await request(`/${roomCode}/state`, token));
+  } catch (error) {
+    connected = false;
+    if (error.status === 404 || error.status === 401) {
+      view = undefined;
+      showEntry(error.message);
+      return;
+    }
+    paintRoom();
+  } finally {
+    polling = false;
+    if (view) schedulePoll(connected ? undefined : 2_500);
+  }
+}
+
+element('toggle-entry').addEventListener('click', () => {
+  if (roomCode) {
+    location.assign(roomURL());
+    return;
+  }
+  joinMode = !joinMode;
+  showEntry();
+  element(joinMode ? 'room-code' : 'nickname').focus();
+});
+
+element('entry-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = element('enter-button');
+  if (button.disabled) return;
+  button.disabled = true;
+  setMessage('entry-error');
+  try {
+    const nickname = displayName(element('nickname').value);
+    if (!nickname || [...nickname].length > 16) throw new Error('昵称需要 1–16 个字');
+    const code = joinMode ? roomCode ?? element('room-code').value.replace(/[\s-]/g, '').toUpperCase() : null;
+    if (joinMode && !codePattern.test(code)) throw new Error('请输入正确的 10 位房间码');
+    token = tokenFor(code ? seatKey(code) : createKey);
+    const next = await request(code ? `/${code}/join` : '', token, { nickname });
+    localStorage.setItem(seatKey(next.room), token);
+    localStorage.setItem(nicknameKey, next.seats[next.self.number - 1].nickname);
+    if (!code) localStorage.removeItem(createKey);
+    showRoom(next);
+  } catch (error) {
+    setMessage('entry-error', error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function submitRoom(operation, payload) {
+  if (actionPending || !view || !connected) return;
+  actionPending = true;
+  actionFailure = undefined;
+  paintActionFailure();
+  paintRoom();
+  try {
+    accept(await request(`/${roomCode}/${operation}`, token, payload));
+  } catch (error) {
+    actionFailure = { operation, payload, message: error.message };
+    paintActionFailure();
+    schedulePoll(0);
+  } finally {
+    actionPending = false;
+    if (view) paintRoom();
+  }
+}
+
+element('ready-button').addEventListener('click', () => {
+  if (!view || view.match || view.matchUnavailable) return;
+  submitRoom('ready', { ready: !view.seats[view.self.number - 1].ready, revision: view.self.readyRevision });
+});
+
+element('start-button').addEventListener('click', () => {
+  if (view?.canStart) submitRoom('start', { seats: view.seats.length });
+});
+
+element('copy-button').addEventListener('click', async () => {
+  const link = roomURL(roomCode);
+  const button = element('copy-button');
+  const field = element('invite-field');
+  try {
+    await navigator.clipboard.writeText(link);
+    field.hidden = true;
+    button.textContent = '链接已复制';
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => { button.textContent = '复制邀请链接'; }, 2200);
+  } catch {
+    field.value = link;
+    field.hidden = false;
+    field.focus();
+    field.select();
+  }
+});
+
+window.addEventListener('online', () => schedulePoll(0));
+window.addEventListener('offline', () => {
+  connected = false;
+  if (view) paintRoom();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(0); });
+
+if (roomCode && (token = readKey(seatKey(roomCode)))) {
+  element('loading').hidden = false;
+  try {
+    showRoom(await request(`/${roomCode}/state`, token));
+  } catch (error) {
+    if (error.status === 401 || error.status === 404) showEntry(error.status === 404 ? error.message : '');
+    else {
+      showEntry(error.message);
+      element('nickname').hidden = true;
+      element('nickname').required = false;
+      element('nickname').labels[0].hidden = true;
+      const retry = element('enter-button');
+      retry.textContent = '重新连接';
+      retry.type = 'button';
+      retry.addEventListener('click', () => location.reload());
+    }
+  }
+} else showEntry();
