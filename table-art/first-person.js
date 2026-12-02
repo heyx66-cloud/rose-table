@@ -2,6 +2,86 @@ const faces = ['白蔷薇', '司教', '信者', '巨刃', '双刃', '暗刃', '�
 const titles = ['WHITE ROSE', 'BISHOP', 'BELIEVER', 'GREAT SWORD', 'DOUBLE KNIFE', 'DARK KNIFE', 'GHOST'];
 const crests = ['✿', '♰', '❧', '†', '⚔', '†', '◇'];
 const localArt = new Map();
+const crystalNames = ['必出', '逐席', '右邻', '左邻', '联结', '末位', '送幽魂', '邻席', '再入夜', '换牌', '抽牌', '必出'];
+
+export function displayName(name) {
+  return name.replaceAll('_', '').trim();
+}
+
+export function paintCrystals(node, numbers = []) {
+  const stamp = numbers.join(',');
+  if (node.dataset.stamp === stamp) return;
+  node.dataset.stamp = stamp;
+  node.hidden = !numbers.length;
+  node.replaceChildren(...numbers.map(number => {
+    const item = document.createElement('li');
+    item.textContent = `${number} ${crystalNames[number - 1]}`;
+    return item;
+  }));
+}
+
+export function paintBudSlots(node, board) {
+  const stamp = board && [board.saved, board.saveGoal, board.killed, board.killGoal, board.roseSafe].join(',');
+  if (node.dataset.stamp === stamp) return;
+  node.hidden = !board;
+  if (!board) { delete node.dataset.stamp; node.replaceChildren(); return; }
+  node.dataset.stamp = stamp;
+  node.replaceChildren(...[
+    ['献祭', board.saved, board.saveGoal, 'ivory'],
+    ['死亡', board.killed, board.killGoal, 'wine'],
+  ].map(([label, count, goal, tone]) => {
+    const row = document.createElement('div');
+    row.className = 'bud-row';
+    row.dataset.tone = tone;
+    const text = document.createElement('span');
+    text.textContent = label;
+    const track = document.createElement('span');
+    track.className = 'bud-track';
+    track.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < goal; index++) {
+      const slot = document.createElement('i');
+      slot.classList.toggle('filled', index < count);
+      track.append(slot);
+    }
+    const counter = document.createElement('strong');
+    counter.textContent = `${count}/${goal}`;
+    row.append(text, track, counter);
+    return row;
+  }));
+  if (board.roseSafe) {
+    const rose = document.createElement('span');
+    rose.className = 'rose-safe';
+    rose.setAttribute('aria-label', '蔷薇已入圣域');
+    rose.title = '蔷薇已入圣域';
+    rose.textContent = '✿';
+    node.append(rose);
+  }
+}
+
+export function privateCardFragment() {
+  return /^#cards=[A-Za-z0-9_-]{43}$/.test(location.hash) ? location.hash : '';
+}
+
+async function loadPrivateCards(fragment) {
+  const keyBytes = Uint8Array.from(atob(fragment.slice(7).replaceAll('-', '+').replaceAll('_', '/') + '='), char => char.charCodeAt(0));
+  const response = await fetch(new URL('./private-faces-v1.bin', import.meta.url));
+  if (!response.ok) throw new Error('Private card pack unavailable');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
+  const data = await crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, key, bytes.slice(12));
+  const view = new DataView(data);
+  let offset = 0;
+  const files = {};
+  for (const name of faces) {
+    const length = view.getUint32(offset);
+    offset += 4;
+    if (!length || offset + length > data.byteLength) throw new Error('Invalid private card pack');
+    files[name] = new Blob([data.slice(offset, offset + length)], {type: 'image/webp'});
+    offset += length;
+  }
+  if (offset !== data.byteLength) throw new Error('Invalid private card pack');
+  return files;
+}
 
 export function arrangeSeat(node, offset, count) {
   const angle = offset * 2 * Math.PI / count;
@@ -79,6 +159,19 @@ function updateArt(files) {
 }
 
 export async function installLocalArt() {
+  const fragment = privateCardFragment();
+  if (fragment) {
+    document.getElementById('local-art-open').hidden = true;
+    document.documentElement.classList.add('private-art');
+    try {
+      updateArt(await loadPrivateCards(fragment));
+    } catch {
+      const message = document.getElementById('private-art-error');
+      message.hidden = false;
+      message.textContent = '实体牌图未能加载，请用原私用链接重试。';
+    }
+    return;
+  }
   const picker = document.getElementById('local-art-files');
   const dialog = document.getElementById('local-art');
   const status = document.getElementById('local-art-status');

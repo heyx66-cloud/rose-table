@@ -1,9 +1,9 @@
 :root {
   color-scheme: dark;
-  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: "PingFang FC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   background: #140e0b;
   color: #f4e6ca;
-  --serif: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  --serif: "PingFang FC", "PingFang SC", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -59,7 +59,6 @@ button, input, select { font: inherit; touch-action: manipulation; }
 .controls { margin-top: 6px; padding: 7px 9px max(7px, env(safe-area-inset-bottom)); border: 1px solid #b494674f; border-radius: 10px; background: linear-gradient(125deg,#2a1e18ee,#19110de8); }
 .traytop { display: flex; align-items: center; gap: 8px; min-height: 32px; color: #f1d5a5; font-size: .84rem; }
 #role { font-weight: 700; }
-#spell { color: #d0ac7a; }
 #restart { margin-left: auto; min-height: 32px; padding-block: 5px; font-size: .8rem; }
 .controls p { margin: 4px 0; color: #f3debc; font-size: .9rem; }
 .controls p:empty, #action:empty { display: none; }

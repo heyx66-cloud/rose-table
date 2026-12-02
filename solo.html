@@ -19,15 +19,23 @@
         <button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button>
       </div>
     </header>
+    <p id="private-art-error" role="alert" hidden></p>
     <div class="arena first-person stage-table" id="arena">
       <div class="ring coven-table"></div>
       <svg class="threads" id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div id="seats" aria-label="对手席位"></div>
-      <div class="table-center" id="mid"><i class="round-flower" aria-hidden="true">✿</i><strong class="round-label" id="phase"></strong><div class="public-cards" id="public-cards" aria-label="公开牌面"></div></div>
-      <div class="table-progress" id="score"></div>
+      <div class="table-hud">
+        <div class="table-progress" id="score"></div>
+        <div class="table-center" id="mid">
+          <strong class="round-label" id="phase"></strong>
+          <ul class="crystal-trail" id="crystal-trail" aria-label="已用水晶" hidden></ul>
+          <div class="public-cards" id="public-cards" aria-label="公开牌面"></div>
+        </div>
+        <p class="night-indicator" id="night-indicator" role="status" hidden></p>
+      </div>
     </div>
     <section class="controls" aria-label="本席手牌与操作">
-      <div class="traytop"><span id="role">白蔷薇</span><span id="spell"></span><button id="restart" class="sub" type="button">重看</button></div>
+      <div class="traytop"><span id="role">白蔷薇</span><button id="restart" class="sub" type="button">重看</button></div>
       <p id="desc" aria-live="polite"></p>
       <div id="action"></div>
       <div class="hand-dock">
@@ -38,7 +46,7 @@
     </section>
     <template id="seat-template">
       <div class="seat">
-        <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
+        <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-coin" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
         <b class="seat-name"></b><small class="seat-status"></small><span class="seat-token" aria-hidden="true"></span>
       </div>
     </template>

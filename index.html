@@ -3,15 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a110c">
+<meta name="referrer" content="no-referrer">
 <title>血与刃的白蔷薇</title>
 <style>
   * { box-sizing: border-box }
-  html { color-scheme: dark; background: #1a110c; color: #f6edd9; font: 16px/1.5 system-ui, sans-serif }
+  html { color-scheme: dark; background: #1a110c; color: #f6edd9; font: 16px/1.5 "PingFang FC", "PingFang SC", system-ui, sans-serif }
   body { margin: 0 }
   main { max-width: 42rem; margin: auto; padding-bottom: max(2rem, env(safe-area-inset-bottom)) }
   img { width: 100%; height: clamp(13rem, 54vw, 20rem); object-fit: cover; object-position: 50% 29%; display: block; mask-image: linear-gradient(black 76%, transparent) }
   section { margin: 0 clamp(1rem, 5vw, 2rem) }
-  h1 { margin: 1.25rem 0; font: 500 clamp(1.65rem, 5vw, 2.3rem)/1.3 Georgia, "Songti SC", "SimSun", serif }
+  h1 { margin: 1.25rem 0; font: 500 clamp(1.65rem, 5vw, 2.3rem)/1.3 "PingFang FC", "PingFang SC", "Songti SC", "SimSun", serif }
   a { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: .9rem 1rem; margin-top: .75rem; border: 1px solid #9e7e55; border-radius: .5rem; color: inherit; text-decoration: none }
   a:first-of-type { background: #f1d5a8; color: #2a190e; border-color: #f1d5a8 }
   a:focus-visible { outline: 3px solid #d9a54a; outline-offset: 3px }
@@ -29,4 +30,8 @@
     <a href="./solo.html"><span><strong>单人排演</strong><small>一个人体验睁眼、联结、抽牌和结算</small></span><i aria-hidden="true">→</i></a>
   </section>
 </main>
+<script type="module">
+  import { privateCardFragment } from './table-art/first-person.js';
+  if (privateCardFragment()) for (const entry of document.querySelectorAll('main a')) entry.hash = privateCardFragment();
+</script>
 </html>
