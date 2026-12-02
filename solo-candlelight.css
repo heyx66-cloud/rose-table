@@ -193,6 +193,12 @@ footer button { flex: 1 1 0; }
   }
   #arena[data-count="9"] .table-play-slot { --compact-play-width: 10.5cqh; }
   #arena:has(.seat-decision:not(:empty)):not(:has(.public-cards > *)) .table-hud { inset-block-start: 33%; }
+  #arena[data-dense="true"] .table-progress { --bud-width: 5px; padding-inline: 4px; }
+  #arena[data-dense="true"] .seat-decision:not(:empty) {
+    top: auto; bottom: 14px; left: 42%;
+    padding: 1px 3px; font-size: .61rem;
+  }
+  #arena[data-dense="true"][data-ended="true"] .seat-status:not(:empty) { bottom: 28px; }
 }
 #arena .table-center { align-content: safe center; }
 #arena .public-cards {
