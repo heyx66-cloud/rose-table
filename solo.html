@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1a110c">
-  <title>血与刃的白蔷薇 · 单人排演</title>
+  <meta name="referrer" content="no-referrer">
+  <title>血与刃的白蔷薇 · 单人对局</title>
   <link rel="stylesheet" href="./table-art/candlelight.css">
-  <link rel="stylesheet" href="./solo-candlelight.css?v=2">
+  <link rel="stylesheet" href="./solo-candlelight.css?v=3">
   <link rel="stylesheet" href="./table-art/first-person.css">
-  <script type="module" src="./solo.js?v=2"></script>
+  <script type="module" src="./solo.js?v=3"></script>
 </head>
 <body>
   <main class="game coven-room first-person" data-visual="candlelight">
     <header class="top">
       <h1><a href="./"><span class="crest" aria-hidden="true"><span>✿</span></span>血与刃的白蔷薇</a></h1>
       <div class="table-tools" id="table-tools" hidden>
-        <select id="count" aria-label="牌桌人数"><option value="5">5 人桌</option><option value="6">6 人桌</option><option value="7">7 人桌</option><option value="8">8 人桌</option><option value="9">9 人桌</option><option value="10" selected>10 人桌</option></select>
+        <select id="count" aria-label="牌桌人数"><option value="5" selected>5 人桌</option><option value="6">6 人桌</option><option value="7">7 人桌</option><option value="8">8 人桌</option><option value="9">9 人桌</option><option value="10">10 人桌</option></select>
         <button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button>
       </div>
     </header>
@@ -35,7 +36,11 @@
       </div>
     </div>
     <section class="controls" id="controls" aria-label="本席手牌与操作" hidden>
-      <div class="traytop"><span id="role">白蔷薇</span><button id="nickname-edit" class="sub" type="button">改名</button><button id="restart" class="sub" type="button">重看</button></div>
+      <div class="traytop"><span id="role"></span><button id="crystal" class="sub" type="button" aria-expanded="false" aria-controls="spell-guide">魔法书</button><button id="nickname-edit" class="sub" type="button">改名</button></div>
+      <div id="spell-guide" hidden>
+        <ul id="seat-inventory" aria-label="各席公开手牌与水晶"></ul>
+        <dl id="crystal-guide"></dl>
+      </div>
       <p id="desc" aria-live="polite"></p>
       <div id="action"></div>
       <div class="hand-dock">
@@ -43,10 +48,11 @@
         <div class="hand-cards cards" id="hand" aria-label="手牌"></div>
       </div>
       <footer><button id="pass" class="sub" type="button" hidden>不出牌</button><button id="next" class="primary" type="button"></button></footer>
+      <details id="history" hidden><summary>牌局记录</summary><ol></ol></details>
     </section>
     <template id="seat-template">
       <div class="seat">
-        <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-coin" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
+        <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-signal" aria-hidden="true">✦</span><span class="seat-coin" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
         <b class="seat-name"></b><small class="seat-status"></small><span class="seat-token" aria-hidden="true"></span>
       </div>
     </template>

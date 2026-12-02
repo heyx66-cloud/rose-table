@@ -1,29 +1,33 @@
 import {
   arrangeSeat, decorateCard, displayName, installLocalArt, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
 } from './table-art/first-person.js';
+import { createSoloTable } from './solo-table.mjs';
 
 const $ = id => document.getElementById(id);
-const demoNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
-const demoRoles = ['白蔷薇', '司教', '信者', '双刃', '暗刃', '信者', '信者', '信者', '信者', '信者'];
-const boardGoals = [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]];
-const bladeCards = ['双刃', '暗刃', '巨刃'];
+const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ns = 'http://www.w3.org/2000/svg';
 const nicknameKey = 'rose-solo.player-name';
 const normalizeName = value => displayName(value).normalize('NFC');
 const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
+const nameDialog = $('nickname-dialog');
+const nameInput = $('solo-nickname');
+const crystalEffects = [
+  '指定一位有手牌的对手，本轮必须出牌。', '本轮逐席揭牌，公开每张牌的来源。',
+  '右邻随机出一张牌。', '左邻随机出一张牌。',
+  '联结两席，后行动的一席跟随先行动的一席出牌或跳过。', '你在本轮最后行动。',
+  '给另一席一张幽魂。', '左右邻席只要有手牌就必须出牌。',
+  '再次入夜。暗刃能看到白蔷薇和司教示意。', '全桌出牌后，可让一位对手换掉盖牌。',
+  '从对手手中随机抽看一张，然后归还。', '指定一位有手牌的对手，本轮必须出牌。',
+];
 let game;
 let nickname = '';
-let nightTimer;
 try {
   const saved = normalizeName(localStorage.getItem(nicknameKey) || '');
   const legacy = normalizeName(localStorage.getItem('rose-solo.nickname') || '');
   if (validName(saved)) nickname = saved;
   else if (validName(legacy) && legacy !== '你') nickname = legacy;
 } catch { /* Storage is optional. */ }
-
-const nameDialog = $('nickname-dialog');
-const nameInput = $('solo-nickname');
 
 function requestName() {
   nameInput.value = nickname;
@@ -44,92 +48,92 @@ function paintName(seat, name) {
   label.title = name;
 }
 
-function shuffled(items) {
-  const list = [...items];
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
 function reset() {
-  clearTimeout(nightTimer);
+  game?.table.stop();
   const count = Number($('count').value);
-  const names = [nickname, ...demoNames.slice(0, count - 1)];
-  const roles = demoRoles.slice(0, count);
-  game = {
-    count, names, roles, stage: 'nightPrepare', round: 1,
-    robes: shuffled(Array.from({length: 10}, (_, i) => i + 1)),
-    order: names.map((_, i) => (i + 1) % count),
-    hands: roles.map(role => [role, '信者', '幽魂']),
-    pair: [], target: null, played: names.map(() => null), selected: null,
-    coin: 0, coinPreview: null, crystals: [null, 5, 9, 11, ...Array(count - 4).fill(null)], usedCrystals: [],
-    pile: [], saved: 0, killed: 0, roseSafe: false, pending: false, winner: '',
-  };
-  document.querySelectorAll('.flight').forEach(node => node.remove());
+  $('arena').dataset.dense = String(count >= 8);
+  const names = [nickname, ...opponentNames.slice(0, count - 1)];
   $('seats').replaceChildren();
   $('viewer-slot').replaceChildren();
-  game.seats = names.map((name, i) => makeSeat(name, i));
-  render();
+  $('history').open = false;
+  $('spell-guide').hidden = true;
+  $('crystal').setAttribute('aria-expanded', 'false');
+  $('lines').removeAttribute('data-points');
+  const table = createSoloTable(count, match => {
+    game.match = match;
+    game.selected = null;
+    render();
+  });
+  game = { names, table, started: false, pending: false, selected: null, seats: names.map((name, i) => makeSeat(name, i, count)) };
+  table.start();
 }
 
-function makeSeat(name, index) {
+function makeSeat(name, index, count) {
   const node = $('seat-template').content.firstElementChild.cloneNode(true);
-  node.dataset.number = String(index + 1);
-  node.dataset.robe = game.robes[index];
+  node.dataset.number = node.dataset.robe = String(index + 1);
   node.querySelector('.seat-plaque').textContent = String(index + 1).padStart(2, '0');
   paintName(node, name);
-  const button = node.querySelector('button');
-  button.addEventListener('click', () => pickSeat(index));
+  node.querySelector('button').addEventListener('click', () => pickSeat(index));
   $(index === 0 ? 'viewer-slot' : 'seats').append(node);
-  arrangeSeat(node, index, game.count);
+  arrangeSeat(node, index, count);
   return node;
 }
 
 function paintSeats() {
-  const {stage, pair, played, target, coin, coinPreview} = game;
-  const night = stage === 'night';
-  const active = ['bind', 'coin', 'target', 'fan', 'peek'].includes(stage) ? coin : stage === 'play' ? 0 : -1;
-  $('arena').classList.toggle('night', night);
-  $('arena').classList.toggle('passing-coin', stage === 'coin');
-  document.querySelector('.game').classList.toggle('night', night);
+  const { board, label, turn, prompt } = game.match;
+  const passingCoin = label === '传递奉献硬币' && Boolean(prompt);
+  const preview = passingCoin && game.selected ? Number(game.selected.split(':')[1]) + 1 : null;
+  const night = board.night || board.nightCue;
+  $('arena').classList.toggle('night', Boolean(night));
+  $('arena').classList.toggle('passing-coin', passingCoin);
+  document.querySelector('.game').classList.toggle('night', Boolean(night));
   game.seats.forEach((node, i) => {
-    const visible = night && game.round === 1 && !game.usedCrystals.length && [0, 1, 3].includes(i);
-    const linked = pair.includes(i);
-    const inspecting = (stage === 'fan' || stage === 'peek') && target === i;
+    const number = i + 1;
+    const visible = board.eyes.includes(number);
+    const signaling = board.signals.includes(number);
+    const linked = board.linked.includes(number);
+    const active = number === turn && !board.winner;
+    const played = board.plays[i];
+    const seat = board.seats[i];
     node.dataset.nightVisible = String(visible);
-    node.dataset.active = String(i === active);
-    node.dataset.selected = String(linked || inspecting);
-    node.dataset.coin = String(i === (coinPreview ?? coin));
-    node.dataset.coinPreview = String(i === coinPreview);
-    node.dataset.play = played[i] === null ? 'waiting' : played[i] === false ? 'passed' : 'played';
-    node.querySelector('.seat-token').classList.toggle('paper-back', Boolean(played[i]));
-    const status = stage === 'end' ? game.roles[i] : '';
+    node.dataset.signaling = String(signaling);
+    node.dataset.active = String(active);
+    node.dataset.selected = String(linked || board.peekTarget === number);
+    node.dataset.coin = String(number === (preview ?? board.coin));
+    node.dataset.coinPreview = String(number === preview);
+    node.dataset.play = played === '已盖牌' ? 'played' : played ? 'passed' : 'waiting';
+    node.querySelector('.seat-token').classList.toggle('paper-back', played === '已盖牌');
+    const status = seat.role ? (i === 0 ? '' : seat.role) : seat.forced && !played ? '必出' : '';
     node.querySelector('.seat-status').textContent = status;
     const button = node.querySelector('button');
-    const canReceive = stage === 'coin' && i !== coin && game.crystals[i] !== null;
-    button.disabled = game.pending || !(canReceive || stage === 'bind' && game.hands[i].length ||
-      stage === 'target' && i !== coin && game.hands[i].length);
-    if (canReceive) button.setAttribute('aria-pressed', String(i === coinPreview));
+    const canSelect = prompt?.choices.some(({ id }) => id === `seat:${i}`);
+    button.disabled = !canSelect || game.pending;
+    if (canSelect && passingCoin) button.setAttribute('aria-pressed', String(number === preview));
     else button.removeAttribute('aria-pressed');
-    button.setAttribute('aria-label', [`${i + 1} 号席`, game.names[i], visible && '烛光亮起', i === active && '行动中',
-      linked && '已联结', played[i] !== null && (played[i] ? '已盖牌' : '不出牌'), status].filter(Boolean).join('，'));
+    button.setAttribute('aria-label', [`${number} 号席`, game.names[i], i === 0 && '我的席位', visible && '睁眼',
+      signaling && '示意', active && '行动中', linked && '已联结', played, status,
+      `${seat.count} 张手牌`, seat.crystal ? '有水晶' : '已用水晶'].filter(Boolean).join('，'));
   });
   paintLinks();
 }
 
 function paintLinks() {
   const layer = $('lines');
+  const arena = $('arena');
+  const pair = game?.match?.board.linked;
+  const points = pair?.length === 2 && arena.clientWidth && arena.clientHeight
+    ? pair.flatMap(number => seatPoint(game.seats[number - 1], arena)) : [];
+  if (layer.dataset.points === points.join(' ')) return;
+  layer.dataset.points = points.join(' ');
   layer.replaceChildren();
-  if (game?.pair.length !== 2 || !$('arena').clientWidth) return;
-  const [a, b] = game.pair.map(index => seatPoint(game.seats[index], $('arena')));
-  const dx = b[0] - a[0], dy = b[1] - a[1];
+  if (!points.length) return;
+  const [x, y, x2, y2] = points;
+  const dx = x2 - x, dy = y2 - y;
   const angle = Math.atan2(dy, dx) * 180 / Math.PI;
   const count = Math.max(4, Math.round(Math.hypot(dx, dy) / 2.6));
   for (let i = 0; i <= count; i++) {
     const link = document.createElementNS(ns, 'ellipse');
-    link.setAttribute('transform', `translate(${a[0] + dx * i / count} ${a[1] + dy * i / count}) rotate(${angle})`);
+    link.setAttribute('transform', `translate(${x + dx * i / count} ${y + dy * i / count}) rotate(${angle})`);
     link.setAttribute('rx', '2');
     link.setAttribute('ry', i % 2 ? '.48' : '1.02');
     layer.append(link);
@@ -137,53 +141,26 @@ function paintLinks() {
 }
 
 function pickSeat(index) {
-  if (game.pending) return;
-  if (game.stage === 'coin' && index !== game.coin && game.crystals[index] !== null) {
-    game.coinPreview = index;
-    showNext('交给', giveCoin);
+  const choice = `seat:${index}`;
+  if (game.pending || !isLegal(choice)) return;
+  if (game.match.label === '传递奉献硬币') {
+    game.selected = choice;
+    showNext('交给', choice, () => submit(choice));
     paintSeats();
-  } else if (game.stage === 'bind') {
-    if (game.pair.includes(index)) game.pair = game.pair.filter(seat => seat !== index);
-    else if (game.pair.length < 2) game.pair.push(index);
-    $('next').disabled = game.pair.length !== 2;
-    paintSeats();
-  } else if (game.stage === 'target' && index !== game.coin && game.hands[index].length) {
-    game.target = index;
-    game.fan = shuffled(game.hands[index]);
-    go('fan');
-  }
+  } else submit(choice);
 }
 
-function giveCoin() {
-  game.coin = game.coinPreview;
-  game.coinPreview = null;
-  game.spell = game.crystals[game.coin];
-  game.crystals[game.coin] = null;
-  game.usedCrystals.push(game.spell);
-  if (game.spell === 9) go('nightPrepare');
-  else if (game.spell === 5 && game.hands.filter(hand => hand.length).length >= 2) go('bind');
-  else if (game.spell === 11 && game.hands.some((hand, index) => index !== game.coin && hand.length)) go('target');
-  else beginPlay();
+function isLegal(choice) {
+  return game.match.prompt?.choices.some(({ id }) => id === choice);
 }
 
-function startNight() {
-  go('nightCue');
-  nightTimer = setTimeout(() => go('night'), 3600);
-}
-
-function go(stage) {
-  game.stage = stage;
-  game.selected = null;
-  render();
-}
-
-function showNext(label, action) {
+function showNext(label = '', choice = '', action = null) {
   const next = $('next');
   next.hidden = !label;
-  next.textContent = label || '';
-  next.disabled = !action;
-  next.onclick = action || null;
-  next.onpointerup = null;
+  next.textContent = label;
+  next.dataset.choice = choice;
+  next.disabled = !action || game.pending;
+  next.onclick = action;
 }
 
 function makeCard(name, action) {
@@ -197,192 +174,155 @@ function makeCard(name, action) {
   return node;
 }
 
-function render() {
-  const {stage, round, saved, killed, roseSafe} = game;
-  const [saveGoal, killGoal] = boardGoals[game.count - 5];
-  $('phase').textContent = `第 ${round} 轮`;
-  paintBudSlots($('score'), {saved, killed, saveGoal, killGoal, roseSafe});
-  paintCrystals($('crystal-trail'), game.usedCrystals);
-  const nightHint = $('night-indicator');
-  nightHint.textContent = stage === 'nightPrepare' ? `准备闭眼 ${game.count - 1}/${game.count}`
-    : stage === 'nightCue' ? '天黑请闭眼' : '';
-  nightHint.hidden = !nightHint.textContent;
-  nightHint.classList.toggle('is-cue', stage === 'nightCue');
-  $('action').replaceChildren();
-  $('public-cards').replaceChildren();
-  $('desc').textContent = '';
-  $('pass').hidden = true;
-  $('pass').disabled = false;
-  showNext();
-  const canPlay = stage === 'play' && (!game.follows || game.required);
-  $('hand').replaceChildren(...game.hands[0].map((name, i) => {
-    const node = makeCard(name, canPlay ? () => chooseCard(i) : null);
-    if (canPlay) bindSelection(node, i);
+function showPile({ revealed = [], revealedBySeat = [] }) {
+  $('public-cards').replaceChildren(...revealed.map((name, index) => {
+    const node = makeCard(name);
+    node.classList.add('pop');
+    node.style.animationDelay = `${index * 45}ms`;
+    if (revealedBySeat[index]) {
+      const source = document.createElement('small');
+      source.className = 'card-source';
+      source.textContent = `${revealedBySeat[index]} 号`;
+      node.append(source);
+    }
     return node;
   }));
-  switch (stage) {
-    case 'nightPrepare': showNext('准备闭眼', startNight); break;
-    case 'night':
-      showNext('结束夜晚', () => {
-        if (!game.usedCrystals.length) {
-          game.hands[3][2] = '双刃';
-          go('coin');
-        } else beginPlay();
-      });
-      break;
-    case 'coin':
-      $('desc').textContent = '选择接币席位';
-      showNext('交给', game.coinPreview === null ? null : giveCoin);
-      break;
-    case 'bind':
-      $('desc').textContent = `替${game.names[game.coin]}选择两席`;
-      showNext('确认联结', beginPlay);
-      $('next').disabled = game.pair.length !== 2;
-      break;
-    case 'play':
-      if (canPlay) showNext('出牌');
-      if (!game.follows || !game.required) {
-        $('pass').hidden = false;
-        $('pass').onclick = () => commitPlay(null);
-      }
-      break;
-    case 'reveal': {
-      showPile(game.pile);
-      const end = game.winner || game.crystals.every(crystal => crystal === null);
-      showNext(end ? '查看结算' : '下一轮', () => {
-        if (end) { go('end'); return; }
-        game.round++;
-        game.played.fill(null);
-        game.pair = [];
-        go('coin');
-      });
-      break;
+}
+
+function paintRecord(board) {
+  const history = $('history');
+  history.hidden = !board.history.length;
+  history.querySelector('ol').replaceChildren(...board.history.map(text => {
+    const node = document.createElement('li');
+    node.textContent = text;
+    return node;
+  }));
+  $('seat-inventory').replaceChildren(...board.seats.map(({ count, crystal }, index) => {
+    const node = document.createElement('li');
+    node.textContent = `${index + 1} 号 · ${count} 张 · ${crystal ? '有水晶' : '已用水晶'}`;
+    return node;
+  }));
+  Array.from($('crystal-guide').children).forEach((node, index) => {
+    node.classList.toggle('current-spell', Math.floor(index / 2) + 1 === (board.spell ?? board.crystal));
+  });
+}
+
+function render() {
+  const { board, hand, label, prompt, turn } = game.match;
+  const choices = prompt?.choices ?? [];
+  $('controls').dataset.phase = String(game.match.phase);
+  $('count').disabled = game.started && !board.winner;
+  $('phase').textContent = `第 ${board.round} 轮`;
+  $('role').textContent = board.role;
+  $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
+  paintBudSlots($('score'), board);
+  paintCrystals($('crystal-trail'), board.usedCrystals);
+  const nightHint = $('night-indicator');
+  nightHint.textContent = board.nightCue ? '天黑请闭眼'
+    : board.nightTotal ? `准备闭眼 ${board.nightReady}/${board.nightTotal}` : '';
+  nightHint.hidden = !nightHint.textContent;
+  nightHint.classList.toggle('is-cue', Boolean(board.nightCue));
+  $('action').replaceChildren();
+  showPile(board);
+  paintRecord(board);
+  showNext();
+  const pass = $('pass');
+  pass.hidden = true;
+  pass.disabled = false;
+  pass.onclick = null;
+  $('desc').textContent = '';
+  $('hand').replaceChildren(...hand.map(({ label: name }, index) => {
+    const choice = `play:${index}`;
+    const select = isLegal(choice) ? () => chooseCard(choice) : undefined;
+    const node = makeCard(name, select);
+    if (select) {
+      node.dataset.choice = choice;
+      node.setAttribute('aria-pressed', 'false');
     }
-    case 'target': $('desc').textContent = '选择抽牌席位'; break;
-    case 'fan': showFan(); break;
-    case 'peek': {
-      const peek = makeCard(game.borrowed);
-      peek.id = 'peek-card';
-      peek.classList.add('peek-card');
-      $('action').append(peek);
-      showNext('归还手牌', () => returnCard(peek));
-      $('next').onpointerup = event => {
-        if (event.pointerType === 'touch' && event.isPrimary &&
-          event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))) returnCard(peek);
-      };
-      bindDrag(peek, () => returnCard(peek), -1);
-      break;
+    return node;
+  }));
+
+  if (board.winner) {
+    $('desc').textContent = `${label} · ${board.history.at(-1)}`;
+    showNext('下一局', 'new-game', reset);
+  } else if (!prompt) {
+    if (turn) $('desc').textContent = `${game.names[turn - 1]} · ${label}`;
+  } else if (choices.some(({ id }) => id.startsWith('play:'))) {
+    if (label === '替换盖牌') $('desc').textContent = prompt.text;
+    else if (!isLegal('pass')) $('desc').textContent = '本轮必须出牌';
+    showNext(label === '替换盖牌' ? '换牌' : '出牌', 'confirm-play');
+  } else if (choices.some(({ id }) => id.startsWith('seat:'))) {
+    $('desc').textContent = prompt.text;
+    if (label === '传递奉献硬币') showNext('交给', 'confirm-coin');
+  } else if (isLegal('draw')) {
+    showFan(board.seats[board.peekTarget - 1].count);
+  } else if (isLegal('return')) {
+    const peek = makeCard(board.peekCard);
+    peek.id = 'peek-card';
+    peek.classList.add('peek-card');
+    $('action').append(peek);
+    const returnCard = () => submit('return', peek, game.seats[board.peekTarget - 1].querySelector('button'));
+    showNext('归还手牌', 'return', returnCard);
+    bindDrag(peek, returnCard, -1);
+  } else if (!isLegal('pass')) {
+    const [choice] = choices;
+    if (board.night) $('desc').textContent = label;
+    if (choice) {
+      const actionLabel = choice.id === 'ack' ? (board.night ? '结束夜晚' : '下一轮') : choice.label;
+      showNext(actionLabel, choice.id, () => submit(choice.id));
     }
-    case 'face':
-      showNext('翻开暗牌', () => { scoreCards(); go('reveal'); });
-      break;
-    case 'end':
-      showPile(game.pile);
-      $('desc').textContent = game.winner ? `${game.winner}胜利` : '排演结束';
-      showNext('再玩一次', reset);
-      break;
+  }
+
+  const alternative = choices.find(({ id }) => id === 'pass' || id === 'skip');
+  if (alternative) {
+    pass.hidden = false;
+    pass.dataset.choice = alternative.id;
+    pass.textContent = alternative.id === 'pass' ? '不出牌' : alternative.label;
+    pass.onclick = () => submit(alternative.id);
   }
   paintSeats();
 }
 
-function chooseCard(index) {
-  if (game.pending) return;
-  game.selected = game.selected === index ? null : index;
-  [...$('hand').children].forEach((card, i) => card.setAttribute('aria-pressed', String(i === game.selected)));
-  showNext('出牌', game.selected === null ? null : () => commitPlay(game.selected));
+function chooseCard(choice) {
+  if (game.pending || !isLegal(choice)) return;
+  game.selected = game.selected === choice ? null : choice;
+  const cards = [...$('hand').querySelectorAll('button')];
+  const selected = cards.find(card => card.dataset.choice === game.selected);
+  for (const card of cards) card.setAttribute('aria-pressed', String(card === selected));
+  const label = game.match.label === '替换盖牌' ? '换牌' : '出牌';
+  showNext(label, 'confirm-play', selected ? () => submit(choice, selected, game.seats[0].querySelector('button')) : null);
 }
 
-function bindSelection(node, index) {
-  let touch;
-  let selectedOnRelease = false;
-  node.setAttribute('aria-pressed', 'false');
-  node.onpointerdown = event => {
-    selectedOnRelease = false;
-    touch = event.pointerType === 'touch' && event.isPrimary ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
-  };
-  node.onpointercancel = () => { touch = null; };
-  node.onpointerup = event => {
-    if (touch && touch.id === event.pointerId && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 8 &&
-      node.contains(document.elementFromPoint(event.clientX, event.clientY))) {
-      selectedOnRelease = true;
-      chooseCard(index);
-    }
-    touch = null;
-  };
-  node.onclick = event => {
-    if (!selectedOnRelease || event.detail === 0) chooseCard(index);
-  };
-}
-
-function moveCard(index, cardIndex) {
-  game.played[index] = cardIndex < 0 ? false : game.hands[index].splice(cardIndex, 1)[0];
-}
-
-function beginPlay() {
-  const linkedOrder = game.order.filter(i => game.pair.includes(i));
-  const wantedCard = i => game.spell === 5 && i < 3 ? '信者' : game.spell === 11 && i === 1 ? '司教' : null;
-  for (const i of game.order.slice(0, -1)) {
-    const wanted = game.hands[i].indexOf(wantedCard(i));
-    const linked = i === linkedOrder[1];
-    const index = linked && game.played[linkedOrder[0]] ? Math.max(0, wanted) : linked ? -1 : wanted;
-    moveCard(i, game.hands[i].length ? index : -1);
-  }
-  game.follows = linkedOrder[1] === 0;
-  game.required = game.follows && Boolean(game.played[linkedOrder[0]]);
-  if (!game.hands[0].length) {
-    moveCard(0, -1);
-    go('face');
-  } else go('play');
-}
-
-async function commitPlay(index) {
-  if (game.pending) return;
-  const activeGame = game;
+async function submit(choice, source, destination) {
+  if (game.pending || !isLegal(choice)) return;
+  const active = game;
+  const phase = game.match.phase;
   game.pending = true;
-  $('next').disabled = $('pass').disabled = true;
-  if (index !== null) await flyBack($('hand').children[index], game.seats[0].querySelector('button'));
-  if (activeGame !== game) return;
+  $('next').disabled = $('pass').disabled = $('count').disabled = true;
+  $('controls').querySelectorAll('#hand button, #action button').forEach(button => { button.disabled = true; });
+  paintSeats();
+  if (source && destination) await flyBack(source, destination);
+  if (active !== game) return;
+  game.started = true;
   game.pending = false;
-  $('pass').disabled = false;
-  moveCard(0, index ?? -1);
-  go('face');
+  if (!game.table.act(phase, choice)) render();
 }
 
-function scoreCards() {
-  game.pile = shuffled(game.order.map(i => game.played[i]).filter(Boolean));
-  const blade = game.pile.some(card => bladeCards.includes(card));
-  const rose = game.pile.includes('白蔷薇');
-  const petals = game.pile.filter(card => card === '信者' || card === '司教').length;
-  if (blade) game.killed += petals;
-  else { game.saved += petals; game.roseSafe ||= rose; }
-  const [saveGoal, killGoal] = boardGoals[game.count - 5];
-  if (rose && blade || game.killed >= killGoal) game.winner = '血刃';
-  else if (game.roseSafe && game.saved >= saveGoal) game.winner = '白蔷薇';
-}
-
-function showPile(pile) {
-  for (const [index, name] of pile.entries()) {
-    const node = makeCard(name);
-    node.classList.add('pop');
-    node.style.animationDelay = `${index * 45}ms`;
-    $('public-cards').append(node);
-  }
-}
-
-function showFan() {
+function showFan(count) {
   const group = document.createElement('div');
   group.className = 'fan';
   const drop = document.createElement('div');
   drop.className = 'peek-zone';
-  drop.id = 'drop';
   drop.textContent = '抽看一张';
-  game.fan.forEach((name, index) => {
-    const back = makeCard(null, () => drawCard(back, name));
+  for (let index = 0; index < count; index++) {
+    const draw = () => submit('draw', back, drop);
+    const back = makeCard(null, draw);
+    back.dataset.choice = 'draw';
     back.setAttribute('aria-label', `抽第 ${index + 1} 张暗牌`);
-    back.style.setProperty('--angle', `${(index - (game.fan.length - 1) / 2) * 10}deg`);
-    bindDrag(back, () => drawCard(back, name), 1);
+    back.style.setProperty('--angle', `${(index - (count - 1) / 2) * 10}deg`);
+    bindDrag(back, draw, 1);
     group.append(back);
-  });
+  }
   $('action').append(group, drop);
 }
 
@@ -406,29 +346,6 @@ function bindDrag(node, onDrop, direction) {
   });
 }
 
-async function drawCard(back, name) {
-  if (game.pending) return;
-  const activeGame = game;
-  game.pending = true;
-  await flyBack(back, $('drop'));
-  if (activeGame !== game) return;
-  game.pending = false;
-  game.borrowed = name;
-  go('peek');
-}
-
-async function returnCard(card) {
-  if (game.pending) return;
-  const activeGame = game;
-  game.pending = true;
-  $('next').disabled = true;
-  await flyBack(card, game.seats[game.target].querySelector('button'));
-  if (activeGame !== game) return;
-  game.pending = false;
-  game.borrowed = null;
-  beginPlay();
-}
-
 async function flyBack(from, to) {
   if (reducedMotion.matches) return;
   const a = from.getBoundingClientRect();
@@ -441,11 +358,24 @@ async function flyBack(from, to) {
   const y = b.top + (b.height - a.height) / 2 - a.top;
   const animation = fly.animate([{transform: 'rotate(-6deg)'}, {transform: `translate(${x}px,${y}px) rotate(6deg) scale(.6)`}],
     {duration: 310, easing: 'cubic-bezier(.28,.06,.22,1)', fill: 'forwards'});
-  try { await animation.finished; } finally { fly.remove(); }
+  try { await animation.finished; } catch { /* Submitting the move does not depend on the animation. */ }
+  finally { fly.remove(); }
 }
 
-$('restart').onclick = reset;
-$('count').onchange = reset;
+$('count').onchange = () => { if (!game.started) reset(); };
+$('crystal').onclick = () => {
+  const guide = $('spell-guide');
+  guide.hidden = !guide.hidden;
+  $('crystal').setAttribute('aria-expanded', String(!guide.hidden));
+  paintLinks();
+};
+crystalEffects.forEach((effect, index) => {
+  const number = document.createElement('dt');
+  number.textContent = String(index + 1);
+  const text = document.createElement('dd');
+  text.textContent = effect;
+  $('crystal-guide').append(number, text);
+});
 $('nickname-edit').onclick = requestName;
 $('nickname-cancel').onclick = () => nameDialog.close();
 nameDialog.addEventListener('cancel', event => { if (!nickname) event.preventDefault(); });
@@ -468,8 +398,12 @@ $('nickname-form').addEventListener('submit', event => {
     paintSeats();
   }
 });
-if (privateCardFragment()) document.querySelector('.top h1 a').href = './' + privateCardFragment();
-new ResizeObserver(paintLinks).observe($('arena'));
+
+const fragment = privateCardFragment();
+if (fragment) document.querySelector('.top h1 a').href = './' + fragment;
+const layout = new ResizeObserver(paintLinks);
+layout.observe($('arena'));
+layout.observe($('controls'));
 installLocalArt();
 if (nickname) enterTable();
 else requestName();

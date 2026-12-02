@@ -1,0 +1,103 @@
+import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex } from './rules/match.mjs';
+import { roseProfile } from './rules/rose.mjs';
+
+const blades = new Set(['双刃', '暗刃', '巨刃']);
+const flowers = new Set(['司教', '信者']);
+
+// Each player keeps only observations from their own view. Seat numbers here are 1-based.
+function observe({ board }, memory) {
+  if (board.eyes.length && board.spell === null) memory.eyes = new Set(board.eyes);
+  for (const seat of board.signals) memory.flowers.add(seat);
+  if (board.peekCard === '白蔷薇' || board.peekCard === '司教') memory.flowers.add(board.peekTarget);
+  if (blades.has(board.peekCard)) memory.blades.add(board.peekTarget);
+}
+
+function chooseBotChoice(view, memory, seat) {
+  observe(view, memory);
+  const { board, hand, label, prompt: { choices } } = view;
+  if (choices.length === 1) return choices[0].id;
+  const isBlade = blades.has(board.role);
+  const exposed = board.plays.filter(play => play === '已盖牌').length;
+  const whiteChance = number => memory.flowers.has(number) ? 5
+    : memory.blades.has(number) ? 0 : memory.eyes.has(number) ? 2 : 3;
+  const scores = choices.map(({ id }) => {
+    const [kind, index] = id.split(':');
+    if (kind === 'seat') {
+      const target = Number(index) + 1;
+      const chance = whiteChance(target);
+      if (label === '传递奉献硬币') return isBlade ? 5 - chance : chance;
+      if (board.spell === 7) return isBlade ? 5 - chance : chance;
+      return (isBlade ? chance : 5 - chance) + Math.min(3, board.seats[target - 1].count);
+    }
+    if (kind === 'play') {
+      const name = hand[Number(index)].label;
+      if (name === '白蔷薇') {
+        const threatened = board.seats.some((other, i) =>
+          i + 1 !== seat && other.count && (memory.blades.has(i + 1) || memory.eyes.has(i + 1)));
+        return (board.roseSafe ? -10 : 4) + (threatened ? -4 : 3) - exposed * 2;
+      }
+      if (blades.has(name)) return isBlade ? 1 + exposed * 3 + Math.min(4, board.round) : -5;
+      if (flowers.has(name)) return isBlade ? 0 : 6 - Math.min(4, exposed);
+      return isBlade ? 4 : 2;
+    }
+    if (id === 'pass') return isBlade ? (exposed ? 2 : 6) : 2;
+    return 2;
+  });
+  const best = Math.max(...scores);
+  const pool = choices.filter((_, index) => scores[index] >= best - 2);
+  return pool[randomIndex(pool.length)].id;
+}
+
+export function createSoloTable(count, onChange) {
+  const match = newMatch(roseProfile, count);
+  const memories = Array.from({ length: count - 1 }, () => ({
+    eyes: new Set(), flowers: new Set(), blades: new Set(),
+  }));
+  let timer;
+  let stopped = false;
+
+  const view = () => matchView(match, 0, roseProfile);
+
+  function botTurn(batchOnly = false) {
+    for (const [index, memory] of memories.entries()) {
+      const seat = index + 1;
+      const own = matchView(match, seat, roseProfile);
+      if (!own.prompt) continue;
+      const canBatch = own.prompt.choices.length === 1 && ['ready', 'ack'].includes(own.prompt.choices[0].id);
+      if (batchOnly && !canBatch) return false;
+      const choice = chooseBotChoice(own, memory, seat + 1);
+      if (applyMatchChoice(match, roseProfile, seat, { phase: own.phase, choice }) === 'accepted') return true;
+    }
+    return false;
+  }
+
+  function progress() {
+    // Acknowledgements from computers can share one frame. A player prompt is never automated.
+    while (botTurn(true)) { /* Consume ready/ack prompts. */ }
+    const own = view();
+    onChange(own);
+    if (stopped) return;
+    if (match.step.until !== undefined) {
+      timer = setTimeout(() => {
+        advanceMatchClock(match, roseProfile, Date.now());
+        progress();
+      }, Math.max(0, match.step.until - Date.now()));
+    } else if (!own.prompt && !own.board.winner) {
+      timer = setTimeout(() => { if (botTurn()) progress(); }, 420);
+    }
+  }
+
+  return {
+    start: progress,
+    act(phase, choice) {
+      if (stopped || applyMatchChoice(match, roseProfile, 0, { phase, choice }) !== 'accepted') return false;
+      clearTimeout(timer);
+      progress();
+      return true;
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}

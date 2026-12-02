@@ -1,0 +1,228 @@
+import { randomIndex } from './match.mjs';
+// Server-only role state. Each response projects a single authenticated seat.
+const cardNames = { rose: '白蔷薇', bishop: '司教', believer: '信者', double: '双刃', dark: '暗刃', great: '巨刃', ghost: '幽魂' };
+const blades = ['double', 'dark', 'great'];
+const buds = ['bishop', 'believer'];
+const awake = ['rose', 'bishop', 'double', 'great'];
+const NIGHT_CUE_MS = 3600;
+// Printed board targets in seat-count order: sacrifices, deaths.
+function boardGoals(count) {
+  return [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]][count - 5];
+}
+const seatLabel = seat => (seat + 1) + ' 号席';
+const option = (id, label) => ({ id, label });
+const seatOption = seat => option('seat:' + seat, seatLabel(seat));
+const allSeats = m => m.hands.map((_, i) => i);
+const card = kind => ({ id: crypto.randomUUID(), kind, label: cardNames[kind], tone: blades.includes(kind) ? 'wine' : kind === 'ghost' ? 'ink' : 'jade' });
+
+function shuffled(items) {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+function phaseFor(m, kind, label, actor, text, choices) {
+  return { kind, label, ...(actor !== null && {turn: actor + 1}),
+    prompts: allSeats(m).map(i => actor === i || actor === null ? {text, choices} : null) };
+}
+const acknowledge = (m, kind, label, text) => phaseFor(m, kind, label, null, text, [option('ack', '确认')]);
+const chooseSeat = (m, kind, label, actor, text, seats) => phaseFor(m, kind, label, actor, text, seats.map(seatOption));
+const nightPreparation = (m, night) => ({
+  ...phaseFor(m, 'nightPrepare', '准备闭眼', null, '准备闭眼', [option('ready', '准备闭眼')]),
+  night,
+});
+const readyCount = m => m.replies.filter(reply => reply?.phase === m.phase).length;
+
+function tickRose(m, now) {
+  if (m.step.kind !== 'nightCue' || now < m.step.until) return;
+  return m.step.night === 'night'
+    ? acknowledge(m, 'night', '入夜互认', '看清自己的身份与席位后，确认结束夜晚。')
+    : acknowledge(m, 'darkNight', '暗刃之夜', '夜间消息仅在对应席位显示。看完后确认。');
+}
+
+function createRose(count) {
+  const great = Math.floor((count - 5) / 2);
+  const roles = shuffled(['rose', 'bishop', 'double', 'dark', ...Array(great).fill('great'), ...Array(count - 4 - great).fill('believer')]);
+  const m = { profile: 'rose-rc1-v1', phase: 1, roles,
+    hands: roles.map(role => ['believer',role,'ghost'].map(card)),
+    crystals: shuffled(Array.from({length:12}, (_, i) => i+1)).slice(0,count),
+    round: 1, coin: randomIndex(count), spell: null, saved: 0, killed: 0, roseSafe: false,
+    forced: [], linked: [], plays: Array(count).fill(null), history: [], usedCrystals: [], winner: null,
+    replies: Array(count).fill(null), notices: Array(count).fill(null) };
+  m.step = nightPreparation(m, 'night');
+  return m;
+}
+
+function passCoin(m) {
+  m.usedCrystals ??= m.spell ? [m.spell] : [];
+  m.spell = null;
+  m.linked = [];
+  m.forced = [];
+  m.plays.fill(null);
+  m.notices.fill(null);
+  const remaining = allSeats(m).filter(i => m.crystals[i] !== null && i !== m.coin);
+  return chooseSeat(m,'coin','传递奉献硬币',m.coin,'将硬币交给一位还有水晶的玩家。',remaining);
+}
+function beginSpell(m, target) {
+  m.coin = target;
+  m.spell = m.crystals[target];
+  (m.usedCrystals ??= []).push(m.spell);
+  m.crystals[target] = null;
+  const seats = allSeats(m);
+  const count = seats.length;
+  m.order = seats.map(i => (i + target + (m.spell === 6 ? 1 : 0)) % count);
+  m.position = 0;
+  const others = seats.filter(i => i !== target);
+  const held = seats.filter(i => m.hands[i].length > 0);
+  const left = (target + 1) % count;
+  const right = (target + count - 1) % count;
+  const label = '水晶 ' + m.spell;
+  switch (m.spell) {
+    case 1: case 12: case 11: {
+      const eligible = held.filter(i => i !== target);
+      if (eligible.length) return chooseSeat(m,'target',label,target,m.spell === 11 ? '抽看谁的一张手牌？' : '让谁本轮必须出牌？',eligible);
+      break;
+    }
+    case 3: case 4: {
+      const neighbor = m.spell === 3 ? right : left;
+      if (m.hands[neighbor].length) {
+        const pos = randomIndex(m.hands[neighbor].length);
+        m.plays[neighbor] = {card:m.hands[neighbor].splice(pos,1)[0]};
+      }
+      break;
+    }
+    case 5:
+      if (held.length >= 2) return chooseSeat(m,'linkFirst',label,target,'选择第一位联结对象。',held);
+      break;
+    case 7: return chooseSeat(m,'target',label,target,'将幽魂交给哪一席？',others);
+    case 8: m.forced = [left,right]; break;
+    case 9: return nightPreparation(m, 'darkNight');
+  }
+  return playStep(m);
+}
+function playStep(m) {
+  while (m.position < m.order.length) {
+    const actor = m.order[m.position];
+    if (m.plays[actor] === null && m.hands[actor].length) {
+      const partner = m.linked.find(i => i !== actor);
+      const firstPlay = m.linked.includes(actor) && partner !== undefined ? m.plays[partner] : null;
+      const choices = [];
+      if (!firstPlay || firstPlay.card) m.hands[actor].forEach((c,i) => choices.push(option('play:'+i,'盖下'+c.label)));
+      if (!m.forced.includes(actor) && !firstPlay?.card) choices.push(option('pass','跳过'));
+      return phaseFor(m,'play','秘密出牌',actor,'选择盖下一张手牌，或按本轮效果行动。',choices);
+    }
+    m.plays[actor] ??= {card:null};
+    m.position++;
+  }
+  if (m.spell === 10) {
+    const eligible = allSeats(m).filter(i => i !== m.coin && m.plays[i]?.card && m.hands[i].length);
+    if (eligible.length) return phaseFor(m,'swapTarget','揭牌前换牌',m.coin,'指定一席换牌，或直接揭示。',[...eligible.map(seatOption),option('skip','直接揭示')]);
+  }
+  return reveal(m);
+}
+
+function reveal(m) {
+  const played = m.order.filter(i => m.plays[i]?.card);
+  const cards = played.map(i => m.plays[i].card.kind);
+  const blade = cards.some(c => blades.includes(c));
+  const rose = cards.includes('rose');
+  const flowers = cards.filter(c => buds.includes(c)).length;
+  if (blade) m.killed += flowers;
+  else { m.saved += flowers; m.roseSafe ||= rose; }
+  m.revealed = (m.spell === 2 ? cards : shuffled(cards)).map(c => cardNames[c]);
+  const names = m.spell === 2 ? played.map(i => seatLabel(i)+' · '+m.plays[i].card.label) : m.revealed;
+  m.history.push('第 '+m.round+' 轮 · '+(names.join('、') || '全员跳过'));
+  const [saveGoal, killGoal] = boardGoals(m.hands.length);
+  let reason;
+  if (rose && blade) reason = '白蔷薇遇刃';
+  else if (m.killed >= killGoal) reason = '花苞死亡达到 '+killGoal;
+  if (reason) m.winner = '血刃';
+  else if (m.roseSafe && m.saved >= saveGoal) { m.winner = '白蔷薇'; reason = '白蔷薇安全，献祭达成'; }
+  else if (m.crystals.every(c => c === null)) {
+    const retained = allSeats(m).some(i => !blades.includes(m.roles[i]) && m.hands[i].some(c => c.kind === 'rose' || buds.includes(c.kind)));
+    m.winner = retained ? '血刃' : '白蔷薇';
+    reason = retained ? '水晶用尽，白方仍有花牌' : '水晶用尽，白方已出尽花牌';
+  }
+  if (m.winner) {
+    m.history.push(reason);
+    return {kind:'end',label:m.winner+'胜利',prompts:allSeats(m).map(() => null)};
+  }
+  return acknowledge(m,'reveal','本轮揭牌','看完本轮牌面后进入下一轮。');
+}
+function advanceRose(m, actor, choice, now) {
+  const number = Number(choice.split(':')[1]);
+  const kind = m.step.kind;
+  let next;
+  if (kind === 'nightPrepare') {
+    if (readyCount(m) !== m.hands.length - 1) return {};
+    next = {kind:'nightCue', label:'天黑请闭眼', prompts:allSeats(m).map(() => null), night:m.step.night,
+      duration:NIGHT_CUE_MS, until:now + NIGHT_CUE_MS};
+  } else if (choice === 'ack') {
+    if (readyCount(m) !== m.hands.length-1) return {};
+    if (kind === 'night') {
+      const hand = m.hands[m.roles.indexOf('double')];
+      hand[hand.findIndex(c => c.kind === 'ghost')] = card('double');
+      next = passCoin(m);
+    } else if (kind === 'darkNight') next = playStep(m);
+    else { m.round++; next = passCoin(m); }
+  } else if (kind === 'coin') next = beginSpell(m,number);
+  else if (kind === 'linkFirst') {
+    m.linked = [number];
+    next = chooseSeat(m,'linkSecond','联结',actor,'选择另一位联结对象。',allSeats(m).filter(i => i!==number && m.hands[i].length));
+  } else if (kind === 'linkSecond') { m.linked.push(number); next = playStep(m); }
+  else if (kind === 'target') {
+    if (m.spell === 11) {
+      m.peekTarget = number;
+      next = phaseFor(m,'draw','抽看手牌',actor,'从'+seatLabel(number)+'随机抽看一张。',[option('draw','抽一张')]);
+    } else {
+      if (m.spell === 7) m.hands[number].push(card('ghost'));
+      else m.forced = [number];
+      next = playStep(m);
+    }
+  } else if (kind === 'draw') {
+    const hand = m.hands[m.peekTarget];
+    m.peekCard = hand[randomIndex(hand.length)].label;
+    m.notices[actor] = '你抽到的是「'+m.peekCard+'」。';
+    next = phaseFor(m,'return','私下看牌',actor,'看完后将牌放回原席。',[option('return','归还手牌')]);
+  } else if (kind === 'return') next = playStep(m);
+  else if (kind === 'play') {
+    m.plays[actor] = {card:choice === 'pass' ? null : m.hands[actor].splice(number,1)[0]};
+    m.position++;
+    next = playStep(m);
+  } else if (kind === 'swapTarget') {
+    next = choice === 'skip' ? reveal(m) : phaseFor(m,'swap','替换盖牌',number,'选择换上桌的一张手牌。',m.hands[number].map((c,i) => option('play:'+i,c.label)));
+  } else if (kind === 'swap') {
+    const old = m.plays[actor].card;
+    m.plays[actor].card = m.hands[actor].splice(number,1,old)[0];
+    next = reveal(m);
+  }
+  return {next};
+}
+function roseView(m, seat) {
+  const seats = allSeats(m);
+  let eyes = [];
+  if (m.step.kind === 'night' && awake.includes(m.roles[seat])) eyes = seats.filter(i => awake.includes(m.roles[i]));
+  const darkSeesSignals = m.step.kind === 'darkNight' && m.roles[seat] === 'dark';
+  if (darkSeesSignals) eyes = [seat];
+  const [saveGoal,killGoal] = boardGoals(seats.length);
+  const night = ['night','darkNight'].includes(m.step.kind);
+  return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
+    signals: darkSeesSignals ? seats.filter(i => ['rose','bishop'].includes(m.roles[i])).map(i => i+1) : [],
+    ...(m.step.kind === 'nightPrepare' && {nightReady:readyCount(m), nightTotal:seats.length}),
+    ...(m.step.kind === 'nightCue' && {nightCue:true}),
+    ...(['draw','return'].includes(m.step.kind) && seat === m.coin && {peekTarget:m.peekTarget+1}),
+    ...(m.step.kind === 'return' && seat === m.coin && {peekCard:m.peekCard}),
+    ...(['reveal','end'].includes(m.step.kind) && {revealed:m.revealed}),
+    ...(['reveal','end'].includes(m.step.kind) && m.spell === 2 && {
+      revealedBySeat: m.order.filter(i => m.plays[i]?.card).map(i => i + 1),
+    }),
+    linked:m.linked.map(i => i+1),coin:m.coin+1,crystal:m.crystals[seat],spell:m.spell,role:cardNames[m.roles[seat]],
+    usedCrystals:m.usedCrystals ?? (m.spell ? [m.spell] : []),
+    saved:m.saved,killed:m.killed,saveGoal,killGoal,roseSafe:m.roseSafe,history:m.history,winner:m.winner,
+    plays:seats.map(i => m.plays[i] ? (m.plays[i].card ? '已盖牌':'跳过') : ''),
+    seats:seats.map(i => ({count:m.hands[i].length,crystal:m.crystals[i]!==null, forced:m.forced.includes(i),...(m.winner && {role:cardNames[m.roles[i]]})}))}};
+}
+export const roseProfile = {id:'rose-rc1-v1',create:createRose,advance:advanceRose,tick:tickRose,view:roseView};
