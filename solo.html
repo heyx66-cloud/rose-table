@@ -6,21 +6,21 @@
   <meta name="theme-color" content="#1a110c">
   <title>血与刃的白蔷薇 · 单人排演</title>
   <link rel="stylesheet" href="./table-art/candlelight.css">
-  <link rel="stylesheet" href="./solo-candlelight.css">
+  <link rel="stylesheet" href="./solo-candlelight.css?v=2">
   <link rel="stylesheet" href="./table-art/first-person.css">
-  <script type="module" src="./solo.js"></script>
+  <script type="module" src="./solo.js?v=2"></script>
 </head>
 <body>
   <main class="game coven-room first-person" data-visual="candlelight">
     <header class="top">
       <h1><a href="./"><span class="crest" aria-hidden="true"><span>✿</span></span>血与刃的白蔷薇</a></h1>
-      <div class="table-tools">
+      <div class="table-tools" id="table-tools" hidden>
         <select id="count" aria-label="牌桌人数"><option value="5">5 人桌</option><option value="6">6 人桌</option><option value="7">7 人桌</option><option value="8">8 人桌</option><option value="9">9 人桌</option><option value="10" selected>10 人桌</option></select>
         <button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button>
       </div>
     </header>
     <p id="private-art-error" role="alert" hidden></p>
-    <div class="arena first-person stage-table" id="arena">
+    <div class="arena first-person stage-table" id="arena" hidden>
       <div class="ring coven-table"></div>
       <svg class="threads" id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div id="seats" aria-label="对手席位"></div>
@@ -34,8 +34,8 @@
         <p class="night-indicator" id="night-indicator" role="status" hidden></p>
       </div>
     </div>
-    <section class="controls" aria-label="本席手牌与操作">
-      <div class="traytop"><span id="role">白蔷薇</span><button id="restart" class="sub" type="button">重看</button></div>
+    <section class="controls" id="controls" aria-label="本席手牌与操作" hidden>
+      <div class="traytop"><span id="role">白蔷薇</span><button id="nickname-edit" class="sub" type="button">改名</button><button id="restart" class="sub" type="button">重看</button></div>
       <p id="desc" aria-live="polite"></p>
       <div id="action"></div>
       <div class="hand-dock">
@@ -51,6 +51,16 @@
       </div>
     </template>
   </main>
+  <dialog class="nickname-dialog" id="nickname-dialog" aria-labelledby="nickname-label">
+    <form id="nickname-form">
+      <label id="nickname-label" for="solo-nickname">你的昵称</label>
+      <input id="solo-nickname" name="nickname" maxlength="32" autocomplete="nickname" enterkeyhint="go" required autofocus>
+      <div class="nickname-actions">
+        <button id="nickname-cancel" class="sub" type="button" hidden>取消</button>
+        <button id="nickname-submit" class="primary" type="submit">入桌</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="local-art" id="local-art" aria-labelledby="local-art-title">
     <h2 id="local-art-title">本机牌面</h2>
     <p>选择以牌名或 c0–c6 命名的七张图。仅保存在这个浏览器。</p>

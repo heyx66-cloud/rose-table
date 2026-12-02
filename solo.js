@@ -3,16 +3,46 @@ import {
 } from './table-art/first-person.js';
 
 const $ = id => document.getElementById(id);
-const demoNames = ['你', '白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
+const demoNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
 const demoRoles = ['白蔷薇', '司教', '信者', '双刃', '暗刃', '信者', '信者', '信者', '信者', '信者'];
 const boardGoals = [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]];
 const bladeCards = ['双刃', '暗刃', '巨刃'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ns = 'http://www.w3.org/2000/svg';
+const nicknameKey = 'rose-solo.player-name';
+const normalizeName = value => displayName(value).normalize('NFC');
+const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
 let game;
-let nickname = '你';
+let nickname = '';
 let nightTimer;
-try { nickname = displayName(localStorage.getItem('rose-solo.nickname') || '') || nickname; } catch { /* Storage is optional. */ }
+try {
+  const saved = normalizeName(localStorage.getItem(nicknameKey) || '');
+  const legacy = normalizeName(localStorage.getItem('rose-solo.nickname') || '');
+  if (validName(saved)) nickname = saved;
+  else if (validName(legacy) && legacy !== '你') nickname = legacy;
+} catch { /* Storage is optional. */ }
+
+const nameDialog = $('nickname-dialog');
+const nameInput = $('solo-nickname');
+
+function requestName() {
+  nameInput.value = nickname;
+  nameInput.setCustomValidity('');
+  $('nickname-cancel').hidden = !nickname;
+  $('nickname-submit').textContent = nickname ? '保存昵称' : '入桌';
+  nameDialog.showModal();
+}
+
+function enterTable() {
+  $('table-tools').hidden = $('arena').hidden = $('controls').hidden = false;
+  reset();
+}
+
+function paintName(seat, name) {
+  const label = seat.querySelector('.seat-name');
+  label.textContent = name;
+  label.title = name;
+}
 
 function shuffled(items) {
   const list = [...items];
@@ -26,7 +56,7 @@ function shuffled(items) {
 function reset() {
   clearTimeout(nightTimer);
   const count = Number($('count').value);
-  const names = [nickname, ...demoNames.slice(1, count)];
+  const names = [nickname, ...demoNames.slice(0, count - 1)];
   const roles = demoRoles.slice(0, count);
   game = {
     count, names, roles, stage: 'nightPrepare', round: 1,
@@ -49,26 +79,7 @@ function makeSeat(name, index) {
   node.dataset.number = String(index + 1);
   node.dataset.robe = game.robes[index];
   node.querySelector('.seat-plaque').textContent = String(index + 1).padStart(2, '0');
-  const label = node.querySelector('.seat-name');
-  label.textContent = name;
-  if (index === 0) {
-    const edit = document.createElement('input');
-    edit.className = 'seat-name nickname';
-    edit.setAttribute('aria-label', '本席昵称');
-    edit.title = '取名';
-    edit.autocomplete = 'nickname';
-    edit.enterKeyHint = 'done';
-    edit.value = name;
-    edit.maxLength = 32;
-    edit.addEventListener('change', () => {
-      nickname = [...displayName(edit.value)].slice(0, 16).join('') || '你';
-      edit.value = game.names[0] = nickname;
-      try { localStorage.setItem('rose-solo.nickname', nickname); } catch { /* Storage is optional. */ }
-      paintSeats();
-    });
-    edit.addEventListener('keydown', event => { if (event.key === 'Enter') edit.blur(); });
-    label.replaceWith(edit);
-  }
+  paintName(node, name);
   const button = node.querySelector('button');
   button.addEventListener('click', () => pickSeat(index));
   $(index === 0 ? 'viewer-slot' : 'seats').append(node);
@@ -111,7 +122,7 @@ function paintSeats() {
 function paintLinks() {
   const layer = $('lines');
   layer.replaceChildren();
-  if (game.pair.length !== 2 || !$('arena').clientWidth) return;
+  if (game?.pair.length !== 2 || !$('arena').clientWidth) return;
   const [a, b] = game.pair.map(index => seatPoint(game.seats[index], $('arena')));
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const angle = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -435,7 +446,30 @@ async function flyBack(from, to) {
 
 $('restart').onclick = reset;
 $('count').onchange = reset;
+$('nickname-edit').onclick = requestName;
+$('nickname-cancel').onclick = () => nameDialog.close();
+nameDialog.addEventListener('cancel', event => { if (!nickname) event.preventDefault(); });
+nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
+$('nickname-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = normalizeName(nameInput.value);
+  if (!validName(name)) {
+    nameInput.setCustomValidity('请输入 1–16 个字的昵称');
+    nameInput.reportValidity();
+    return;
+  }
+  nickname = name;
+  try { localStorage.setItem(nicknameKey, nickname); } catch { /* Storage is optional. */ }
+  nameDialog.close();
+  if (!game) enterTable();
+  else {
+    game.names[0] = nickname;
+    paintName(game.seats[0], nickname);
+    paintSeats();
+  }
+});
 if (privateCardFragment()) document.querySelector('.top h1 a').href = './' + privateCardFragment();
 new ResizeObserver(paintLinks).observe($('arena'));
 installLocalArt();
-reset();
+if (nickname) enterTable();
+else requestName();

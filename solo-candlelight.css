@@ -44,9 +44,8 @@ button, input, select { font: inherit; touch-action: manipulation; }
 .seat[data-selected="true"] .seat-plaque { box-shadow: 0 0 0 3px #e7c68e; }
 .seat .seat-plaque { position: absolute; bottom: 0; right: -5px; }
 .avatar { width: 100%; transition: filter .35s ease; }
-.seat-name { max-width: 100%; text-shadow: 0 1px 3px #050302, 0 0 5px #050302; }
+.seat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #050302, 0 0 5px #050302; }
 .seat-status:empty { display: none; }
-.nickname { width: 100%; min-width: 0; text-align: center; color: inherit; border: 0; border-bottom: 1px solid #93785284; border-radius: 2px; background: transparent; text-overflow: ellipsis; }
 .night .seat .avatar { filter: brightness(.68) saturate(.75); }
 .night .seat[data-night-visible="true"] .avatar { filter: brightness(1.04) drop-shadow(0 1px 5px #d8852589); }
 .night .hood-eyes::before, .night .hood-eyes::after { background: #ffd387; box-shadow: 0 0 4px #ffac45; }
@@ -59,7 +58,22 @@ button, input, select { font: inherit; touch-action: manipulation; }
 .controls { margin-top: 6px; padding: 7px 9px max(7px, env(safe-area-inset-bottom)); border: 1px solid #b494674f; border-radius: 10px; background: linear-gradient(125deg,#2a1e18ee,#19110de8); }
 .traytop { display: flex; align-items: center; gap: 8px; min-height: 32px; color: #f1d5a5; font-size: .84rem; }
 #role { font-weight: 700; }
-#restart { margin-left: auto; min-height: 32px; padding-block: 5px; font-size: .8rem; }
+#nickname-edit, #restart { min-height: 36px; padding-block: 5px; font-size: .8rem; }
+#nickname-edit { margin-left: auto; }
+.nickname-dialog {
+  width: min(330px, calc(100% - 32px)); padding: 18px; border: 1px solid #a38356;
+  border-radius: 10px; color: #f5e7ca; background: linear-gradient(130deg, #32241b, #21160f);
+  box-shadow: 0 14px 38px #080503a6;
+}
+.nickname-dialog::backdrop { background: #0b080685; }
+.nickname-dialog form { display: grid; gap: 11px; }
+.nickname-dialog label { font-size: 1.06rem; font-weight: 700; }
+.nickname-dialog input {
+  min-width: 0; min-height: 46px; padding: 8px 10px; border: 1px solid #a8885e;
+  border-radius: 6px; background: #1b130e; color: #fff0d0;
+}
+.nickname-actions { display: flex; gap: 7px; }
+.nickname-actions button { flex: 1 1 0; min-height: 44px; }
 .controls p { margin: 4px 0; color: #f3debc; font-size: .9rem; }
 .controls p:empty, #action:empty { display: none; }
 .card { width: var(--hand-paper-width); }
