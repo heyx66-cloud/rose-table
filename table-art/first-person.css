@@ -156,6 +156,8 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   .first-person { --table-seat-width: clamp(43px, 13svh, 65px); --table-portrait-width: clamp(30px, 9svh, 44px); --hand-paper-width: clamp(39px, 13svh, 61px); }
   .first-person.stage-table { height: clamp(247px, calc(100svh - 66px), 485px); }
   .first-person .table-center { inset: 19% 19% 23%; }
+  .first-person .table-center:has(.public-cards > *) { inset-block: 14% 32%; }
+  .first-person .table-center:has(.public-cards > *) .round-label { font-size: 1.19rem; }
   .public-cards:has(> :nth-child(6)) { width: min(95%, 205px); }
   .first-person .seat-name { font-size: .71rem; }
   .first-person .viewer-slot .seat { --table-portrait-width: clamp(38px, 12svh, 50px); }
