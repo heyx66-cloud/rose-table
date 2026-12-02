@@ -1,10 +1,28 @@
 import {
-  arrangeSeat, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
+  decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=3';
 import { createSoloTable } from './solo-table.mjs?v=3';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
+// Positions in percent, starting at the viewer and continuing up the left
+// side of the table. The right side mirrors them.
+const playPositions = [
+  [[50, 78], [28, 59], [42, 29]],
+  [[50, 78], [30, 64], [30, 35], [50, 32]],
+  [[50, 78], [33, 68], [25, 45], [39, 35]],
+  [[50, 78], [35, 70], [25, 51], [35, 32], [50, 30]],
+  [[50, 78], [37, 72], [25, 56], [28, 36], [41, 32]],
+  [[50, 78], [35, 70], [26, 59], [25, 43], [39, 29], [50, 29]],
+];
+const compactPlayPositions = [
+  [[50, 78], [26, 59], [41, 23]],
+  [[50, 78], [29, 64], [29, 23], [50, 58]],
+  [[50, 78], [32, 77], [32, 58], [42, 58]],
+  [[50, 78], [34, 70], [23, 55], [34, 23], [50, 58]],
+  [[50, 78], [36, 75], [26, 60], [35, 58], [44, 58]],
+  [[50, 78], [38, 77], [26, 59], [36, 58], [38, 23], [50, 58]],
+];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ns = 'http://www.w3.org/2000/svg';
 const nicknameKey = 'rose-solo.player-name';
@@ -36,7 +54,7 @@ function requestName() {
 }
 
 function enterTable(saved) {
-  $('table-tools').hidden = $('arena').hidden = $('controls').hidden = false;
+  $('table-tools').hidden = $('table-stage').hidden = $('controls').hidden = false;
   if (saved) $('count').value = saved.match.hands.length;
   reset(saved);
 }
@@ -51,8 +69,11 @@ function reset(saved) {
   game?.table.stop();
   const count = Number($('count').value);
   $('arena').dataset.dense = String(count >= 8);
+  $('arena').dataset.count = count;
+  document.querySelector('.game').style.setProperty('--extra-seats', count - 5);
   const names = [nickname, ...opponentNames.slice(0, count - 1)];
   $('seats').replaceChildren();
+  $('table-plays').replaceChildren();
   $('viewer-slot').replaceChildren();
   $('history').open = false;
   $('spell-guide').hidden = true;
@@ -65,7 +86,8 @@ function reset(saved) {
     render();
   }, saved);
   game = { names, table, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
-    seats: names.map((name, i) => makeSeat(name, i, count)) };
+    seats: names.map((name, i) => makeSeat(name, i, count)),
+    playSlots: names.map((_, i) => makePlaySlot(i, count)) };
   table.start();
 }
 
@@ -76,8 +98,48 @@ function makeSeat(name, index, count) {
   paintName(node, name);
   node.querySelector('button').addEventListener('click', () => pickSeat(index));
   $(index === 0 ? 'viewer-slot' : 'seats').append(node);
-  arrangeSeat(node, index, count);
+  positionAtSeat(node, index, count, 41, 38, 52);
   return node;
+}
+
+function positionAtSeat(node, index, count, radiusX, radiusY, centerY) {
+  const angle = index * 2 * Math.PI / count;
+  node.style.left = `${50 - radiusX * Math.sin(angle)}%`;
+  node.style.top = `${centerY + radiusY * Math.cos(angle)}%`;
+}
+
+function makePlaySlot(index, count) {
+  const slot = document.createElement('div');
+  slot.className = 'table-play-slot';
+  const mirror = index > count / 2;
+  const column = mirror ? count - index : index;
+  const [x, y] = playPositions[count - 5][column];
+  const [compactX, compactY] = compactPlayPositions[count - 5][column];
+  slot.style.setProperty('--play-x', `${mirror ? 100 - x : x}%`);
+  slot.style.setProperty('--compact-x', `${mirror ? 100 - compactX : compactX}%`);
+  slot.style.setProperty('--play-y', `${y}%`);
+  slot.style.setProperty('--compact-y', `${compactY}%`);
+  $('table-plays').append(slot);
+  return slot;
+}
+
+function paintPlay(seat, slot, play, anonymous) {
+  const kind = play?.face ? 'played' : play ?? '';
+  const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
+  const face = kind === 'played' && !anonymous ? play?.face ?? null : undefined;
+  seat.dataset.play = kind;
+  seat.querySelector('.seat-decision').textContent = label;
+  const current = slot.firstElementChild;
+  if (face === undefined) slot.replaceChildren();
+  else if (!current || (current.dataset.face ?? null) !== face) {
+    const card = makeCard(face);
+    const number = document.createElement('span');
+    number.className = 'play-seat-number';
+    number.textContent = seat.dataset.number;
+    card.append(number);
+    slot.replaceChildren(card);
+  }
+  return [label, face].filter(Boolean).join('，');
 }
 
 function paintSeats() {
@@ -87,19 +149,22 @@ function paintSeats() {
   const night = board.night || board.nightCue;
   $('arena').classList.toggle('night', Boolean(night));
   $('arena').classList.toggle('passing-coin', passingCoin);
-  document.querySelector('.game').classList.toggle('night', Boolean(night));
+  const scene = document.querySelector('.game');
+  scene.classList.toggle('night', Boolean(night));
+  scene.dataset.nightView = night ? (board.eyes.length ? 'open' : 'closed') : '';
+  const anonymous = Boolean(board.revealed && !board.revealedBySeat);
   game.seats.forEach((node, i) => {
     const number = i + 1;
     const visible = board.eyes.includes(number);
     const signaling = board.signals.includes(number);
     const linked = board.linked.includes(number);
     const active = number === turn && !board.winner;
-    const played = paintSeatPlay(node, board.seatPlays?.[i]);
+    const played = paintPlay(node, game.playSlots[i], board.seatPlays?.[i], anonymous);
     const seat = board.seats[i];
     node.dataset.nightVisible = String(visible);
     node.dataset.signaling = String(signaling);
-    node.dataset.active = String(active);
-    node.dataset.selected = String(linked || board.peekTarget === number);
+    node.dataset.active = String(active && !night);
+    node.dataset.selected = String(!night && (linked || board.peekTarget === number));
     node.dataset.coin = String(number === (preview ?? board.coin));
     node.dataset.coinPreview = String(number === preview);
     const status = seat.role ? (i === 0 ? '' : seat.role) : seat.forced && !board.plays[i] ? '必出' : '';
@@ -173,17 +238,11 @@ function makeCard(name, action) {
   return node;
 }
 
-function showPile({ revealed = [], revealedBySeat = [] }) {
-  $('public-cards').replaceChildren(...revealed.map((name, index) => {
+function showPile({ revealed = [], revealedBySeat }) {
+  $('public-cards').replaceChildren(...(revealedBySeat ? [] : revealed).map((name, index) => {
     const node = makeCard(name);
     node.classList.add('pop');
     node.style.animationDelay = `${index * 45}ms`;
-    if (revealedBySeat[index]) {
-      const source = document.createElement('small');
-      source.className = 'card-source';
-      source.textContent = `${revealedBySeat[index]} 号`;
-      node.append(source);
-    }
     return node;
   }));
 }
@@ -210,6 +269,7 @@ function render() {
   const { board, hand, label, prompt, turn } = game.match;
   const choices = prompt?.choices ?? [];
   $('controls').dataset.phase = String(game.match.phase);
+  $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
   $('phase').textContent = `第 ${board.round} 轮`;
   $('role').textContent = board.role;
@@ -220,6 +280,7 @@ function render() {
   nightHint.textContent = nightStatus(board);
   nightHint.hidden = !nightHint.textContent;
   nightHint.classList.toggle('is-cue', Boolean(board.nightCue));
+  $('table-stage').classList.toggle('night-ritual', Boolean(board.night || board.nightCue));
   $('action').replaceChildren();
   showPile(board);
   paintRecord(board);
@@ -229,6 +290,7 @@ function render() {
   pass.disabled = false;
   pass.onclick = null;
   $('desc').textContent = '';
+  $('hand').style.setProperty('--hand-count', hand.length);
   $('hand').replaceChildren(...hand.map(({ label: name }, index) => {
     const choice = `play:${index}`;
     const select = isLegal(choice) ? () => chooseCard(choice) : undefined;
@@ -288,7 +350,7 @@ function chooseCard(choice) {
   const selected = cards.find(card => card.dataset.choice === game.selected);
   for (const card of cards) card.setAttribute('aria-pressed', String(card === selected));
   const label = game.match.label === '替换盖牌' ? '换牌' : '出牌';
-  showNext(label, 'confirm-play', selected ? () => submit(choice, selected, game.seats[0].querySelector('button')) : null);
+  showNext(label, 'confirm-play', selected ? () => submit(choice, selected, game.playSlots[0]) : null);
 }
 
 async function submit(choice, source, destination) {
@@ -354,7 +416,8 @@ async function flyBack(from, to) {
   document.body.append(fly);
   const x = b.left + (b.width - a.width) / 2 - a.left;
   const y = b.top + (b.height - a.height) / 2 - a.top;
-  const animation = fly.animate([{transform: 'rotate(-6deg)'}, {transform: `translate(${x}px,${y}px) rotate(6deg) scale(.6)`}],
+  const scale = to.classList.contains('table-play-slot') ? b.width / a.width : .6;
+  const animation = fly.animate([{transform: 'rotate(-6deg)'}, {transform: `translate(${x}px,${y}px) rotate(6deg) scale(${scale})`}],
     {duration: 310, easing: 'cubic-bezier(.28,.06,.22,1)', fill: 'forwards'});
   try { await animation.finished; } catch { /* Submitting the move does not depend on the animation. */ }
   finally { fly.remove(); }

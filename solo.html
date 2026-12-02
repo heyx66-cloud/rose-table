@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <title>血与刃的白蔷薇 · 单人对局</title>
   <link rel="stylesheet" href="./table-art/candlelight.css?v=2">
-  <link rel="stylesheet" href="./solo-candlelight.css?v=7">
   <link rel="stylesheet" href="./table-art/first-person.css?v=4">
-  <script type="module" src="./solo.js?v=5"></script>
+  <link rel="stylesheet" href="./solo-candlelight.css?v=8">
+  <script type="module" src="./solo.js?v=6"></script>
 </head>
 <body>
   <main class="game coven-room first-person" data-visual="candlelight">
@@ -21,18 +21,23 @@
       </div>
     </header>
     <p id="private-art-error" role="alert" hidden></p>
-    <div class="arena first-person stage-table" id="arena" hidden>
-      <div class="ring coven-table"></div>
-      <svg class="threads" id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div id="seats" aria-label="对手席位"></div>
-      <div class="table-hud">
-        <div class="table-progress" id="score"></div>
-        <div class="table-center" id="mid">
+    <div class="table-stage" id="table-stage" hidden>
+      <div class="table-meta">
           <strong class="round-label" id="phase"></strong>
           <div class="crystal-rack" id="crystal-trail" role="group" aria-label="已公开的水晶" hidden></div>
-          <div class="public-cards" id="public-cards" aria-label="公开牌面"></div>
+      </div>
+      <div class="arena first-person stage-table" id="arena">
+        <div class="ring coven-table"></div>
+        <svg class="threads" id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="seats" aria-label="对手席位"></div>
+        <div class="table-plays" id="table-plays" aria-hidden="true"></div>
+        <div class="table-hud">
+          <div class="table-progress" id="score"></div>
+          <div class="table-center">
+            <div class="public-cards" id="public-cards" aria-label="公开牌面"></div>
+          </div>
+          <p class="night-indicator" id="night-indicator" role="status" hidden></p>
         </div>
-        <p class="night-indicator" id="night-indicator" role="status" hidden></p>
       </div>
     </div>
     <section class="controls" id="controls" aria-label="本席手牌与操作" hidden>
@@ -53,7 +58,7 @@
     <template id="seat-template">
       <div class="seat">
         <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-signal" aria-hidden="true">✦</span><span class="seat-coin" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
-        <b class="seat-name"></b><small class="seat-status"></small><span class="seat-decision" aria-hidden="true"></span><span class="seat-token" aria-hidden="true"></span>
+        <b class="seat-name"></b><small class="seat-status"></small><span class="seat-decision" aria-hidden="true"></span>
       </div>
     </template>
   </main>
