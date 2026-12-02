@@ -27,6 +27,7 @@
 }
 .first-person .round-label { color: #f5e0b5; font: 700 clamp(1.25rem,5.4vw,1.85rem)/1.25 var(--serif); letter-spacing: .12em; text-shadow: 0 2px 11px #150805; white-space: nowrap; }
 .first-person .round-flower { color: #e5c28d; font: 1.7rem/.9 Georgia,serif; text-shadow: 0 0 10px #d79c588a; transition: opacity .3s; }
+.first-person .table-center:has(.public-cards > *) { z-index: 3; }
 .first-person .table-center:has(.public-cards:not(:empty):not([hidden])) .round-flower { display: none; }
 .first-person .table-center:has(.public-cards > :nth-child(6)) { inset-block: 12% 33%; }
 .table-progress { position: absolute; inset: auto 22% 23%; color: #f0d1a3; text-align: center; font-size: .76rem; line-height: 1.4; text-shadow: 0 1px 4px #160904, 0 0 8px #0c0502; }
