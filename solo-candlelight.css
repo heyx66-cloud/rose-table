@@ -222,6 +222,7 @@ footer button { flex: 1 1 0; }
 @container (height < 330px) {
   #arena .public-cards:has(> :nth-child(9)) { --reveal-columns: 6; width: min(53cqw, calc(53svh - 21px)); }
 }
+#arena :is(.table-plays, .public-cards) .paper-title { white-space: normal; overflow-wrap: anywhere; }
 #arena .table-plays .paper-title { font-size: clamp(.48rem, 31cqw, .98rem); }
 #arena .public-cards .paper-title {
   z-index: 1; inset: auto 0 0; padding: 2px 0 4px;
