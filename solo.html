@@ -1,159 +1,54 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>月下牌桌 · 单人互动局</title>
-<meta name="theme-color" content="#1a110c">
-<link rel="stylesheet" href="./table-art/candlelight.css">
-<link rel="stylesheet" href="./solo-candlelight.css"><main class="game coven-room" data-visual="candlelight"><header class="top"><h1><a href="./">血与刃的白蔷薇</a></h1><label class="sizepick">单人排演<select id="count" aria-label="牌桌人数"><option value="5">5 人桌</option><option value="6">6 人桌</option><option value="7">7 人桌</option><option value="8">8 人桌</option><option value="9">9 人桌</option><option value="10" selected>10 人桌</option></select></label></header>
-<div class="arena" id="arena"><div class="ring coven-table"></div><svg class="threads" id="lines" aria-hidden="true"></svg><div id="seats"></div><div class="mid" id="mid"><span class="phase" id="phase"></span><strong id="center"></strong></div><div id="score" class="score"></div></div>
-<section class="controls"><h2 id="title"></h2><p id="desc" aria-live="polite"></p><div id="action"></div><div class="traytop"><span id="handTitle"></span><span id="counter"></span></div><div class="cards" id="hand"></div><footer><button id="restart" class="sub">重看</button><button id="next" class="primary"></button></footer></section></main>
-<script>
-'use strict';
-const $=id=>document.getElementById(id);
-const availableNames=['你','白栀','墨松','红檀','灯盏','青缎','青芜','赤铜','霜银','乌木'];
-const demoRoles=['白蔷薇','司教','信者','双刃','暗刃','信者','信者','信者','信者','信者'];
-const art=['白蔷薇','信者','幽魂','司教','双刃','暗刃'];
-let names,roles,pos,order,robes;
-function setSize(count){
-  names=availableNames.slice(0,count);roles=demoRoles.slice(0,count);
-  order=names.map((_,i)=>(i+1)%count);
-  const game=document.querySelector('.game');
-  game.dataset.size=count;game.classList.toggle('dense',count>5);
-  if(count===5){pos=[[50,81],[13,50],[29,19],[71,19],[87,50]];return}
-  const left=Math.ceil((count-2)/2),right=count-2-left;
-  function bank(n,dir){return Array.from({length:n},(_,j)=>{
-    const t=n===1?.5:j/(n-1),x=14+6*Math.abs(t*2-1);
-    return dir===1?[x,81-64*t]:[100-x,17+64*t];
-  })}
-  pos=[[50,88],...bank(left,1),[50,10],...bank(right,-1)];
-}
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ns='http://www.w3.org/2000/svg';
-let stage, hands, pair, plays, target, borrowed, fanOrder, total, pending, gen, pile, played, sourceSlot;
-gen=0;
-function reset(){gen++;stage='deal';robes=mix(Array.from({length:10},(_,index)=>index+1)).slice(0,names.length);hands=roles.map((r,i)=>i===3?['双刃','信者','双刃']:[r,'信者','幽魂']);pair=[];target=null;borrowed=null;fanOrder=[];total=0;pending=false;plays=[];played=[];pile=[];sourceSlot=null;document.querySelectorAll('.flight').forEach(e=>e.remove());render()}
-function coord(i){return (i%3*50)+'% '+(i>=3?'100%':'0%')}
-function mix(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[j],a[i]]=[a[i],a[j]]}return a}
-function card(name,button=false){const c=document.createElement(button?'button':'div');c.className='card';if(name===null){c.classList.add('back');return c}const pic=document.createElement('i');pic.className='illustration';pic.style.setProperty('--pos',coord(art.indexOf(name)));const label=document.createElement('b');label.textContent=name;c.append(pic,label);return c}
-function seat(i){return $('seats').children[i]}
-function after(s){stage=s;render()}
-function next(label,fn){const n=$('next');n.hidden=!label;n.textContent=label||'';n.disabled=!fn;n.onclick=fn||null;n.onpointerup=null}
-function hint(title,desc,phase,center){$('title').textContent=title;$('desc').textContent=desc;$('phase').textContent=phase;$('center').textContent=center}
-function scoreBoard(){return '花苞 '+total+' / 3 · 击杀 0 / 4'}
-function makeSeat() {
-  const seat = document.createElement('button');
-  seat.type = 'button';
-  seat.className = 'seat';
-  seat.innerHTML = '<span class="portrait-frame" aria-hidden="true"><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick"></span><span class="seat-plaque"></span></span><b class="seat-name"></b><small class="seat-status"></small>';
-  return seat;
-}
-
-function seats() {
-  const night = stage === 'sleep' || stage === 'wake';
-  const linked = ['bind','bound','firstplay','face1'].includes(stage);
-  const inspecting = ['fan','peek'].includes(stage);
-  const viewer = 0;
-  // The existing rehearsal is shown through its first seat.
-  const meeting = [0, 1, 3];
-  const nightSight = stage === 'wake' && meeting.includes(viewer) ? meeting : [];
-  $('arena').classList.toggle('night', night);
-  const roster = $('seats');
-  if (roster.children.length !== names.length) {
-    roster.replaceChildren(...names.map(makeSeat));
-  }
-  names.forEach((name, i) => {
-    const node = roster.children[i];
-    const [x, y] = pos[i];
-    const dx = 50 - x;
-    const dy = 48 - y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const visible = nightSight.includes(i);
-    node.classList.toggle('asleep', night && !visible);
-    node.dataset.nightVisible = String(visible);
-    node.dataset.robe = robes[i];
-    node.dataset.selected = String((linked && pair.includes(i)) || (inspecting && target === i));
-    node.style.setProperty('--x', x + '%');
-    node.style.setProperty('--y', y + '%');
-    node.style.setProperty('--candle-x', (dx / distance * 29) + 'px');
-    node.style.setProperty('--candle-y', (dy / distance * 29 + 7) + 'px');
-    node.disabled = !(stage === 'bind' || (stage === 'target' && i !== viewer && hands[i].length));
-    const status = night ? '' : stage === 'end' ? roles[i]
-      : linked && pair.includes(i) ? '已联结' : inspecting && target === i ? '查看中' : '';
-    node.querySelector('.seat-plaque').textContent = i + 1;
-    node.querySelector('.seat-name').textContent = name;
-    node.querySelector('.seat-status').textContent = status;
-    node.setAttribute('aria-label', [String(i + 1) + '号席', name, visible ? '烛光亮起' : status].filter(Boolean).join('，'));
-    node.onclick = () => pick(i);
-  });
-  lines();
-}
-
-function svg(name,attrs){const e=document.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e}
-function lines(){const layer=$('lines');layer.replaceChildren();const w=$('arena').clientWidth,h=$('arena').clientHeight;if(!w||!h)return;layer.setAttribute('viewBox','0 0 '+w+' '+h);const point=i=>[w*pos[i][0]/100,h*pos[i][1]/100-8];
-if(pair.length===2&&['bind','bound','firstplay','face1'].includes(stage)){const [a,b]=pair.map(point),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),rotation=Math.atan2(dy,dx)*180/Math.PI,links=Math.max(4,Math.round(len/10));for(let j=1;j<links;j++){const t=j/links,p=svg('ellipse',{cx:0,cy:0,rx:6.8,ry:j%2?3.3:1.65,transform:'translate('+(a[0]+dx*t)+' '+(a[1]+dy*t+Math.sin(Math.PI*t)*8)+') rotate('+rotation+')','stroke-width':j%2?2:2.4,class:'chainPiece'});p.style.animationDelay=j*13+'ms';layer.append(p)}}}
-function pick(i){if(pending)return;if(stage==='bind'){if(pair.includes(i))pair=pair.filter(n=>n!==i);else if(pair.length<2)pair.push(i);render()}else if(stage==='target'&&i!==0){target=i;fanOrder=mix(hands[i].map((v,j)=>j));after('fan')}}
-const sceneOrder=['deal','sleep','wake','coin','bind','bound','firstplay','face1','target','fan','peek','secondplay','face2','end'];
-function render(){const act=$('action');act.replaceChildren();$('hand').replaceChildren();$('handTitle').textContent='你的手牌';$('counter').textContent='一号位 · 白蔷薇';$('score').textContent=scoreBoard();next(null);seats();
-const guides={
-deal:['你坐一号位，手持白蔷薇','你的三张手牌在下方。本局由你操作关键动作，其他席位按示例牌序行动。','开局',''+names.length+' 席入座'],
-sleep:['夜幕落下','点「进入夜间视野」，留意哪些席位会亮烛。','夜晚','兜帽低垂'],
-wake:['记住亮烛的座位','白栀和红檀的座前亮烛。你辨得出这两席，却分不清各自的身份。','你的夜间视野','烛光相认'],
-coin:['你把金币交给白栀','双刃已在夜里换好牌。天亮后，二号白栀接币，亮出 5 号联结水晶。接下来由你代操作这项技能。','第一轮','金币 → 二号'],
-bind:['点两位角色，结成一链',pair.length===2?'可以点已选角色重选。确认后，这两席本轮必须同出或同过。':'代白栀选择两席。先行动的人决定出不出牌，另一席必须跟随。','水晶 Ⅴ · 白栀','已选 '+pair.length+' / 2'],
-bound:['锁链已扣合','', '第一轮 · 技能生效','同出同过'],
-firstplay:['轮到你决定','', '第一轮 · 暗出','轮到一号'],
-face1:['第一轮揭牌','', '第一轮 · 公共牌','混洗揭晓'],
-target:['点一位对手，查看手牌','白栀把金币传回给你。你的 11 号水晶可以从一位对手手里随机看一张。','第二轮 · 水晶 Ⅺ','选择对手'],
-fan:['从牌扇里抽一张','按住一张牌，向下拉到查看区松手；也可以直接点牌。只有你能看见牌面。','第二轮 · 私下查看','暗牌已洗匀'],
-peek:['只有你看到了这张牌','记住线索，再把这张牌还回原座位。对手的手牌数量不会改变。','第二轮 · 私密','私下查看'],
-secondplay:['把白蔷薇暗放到桌心','本轮你先行动。点手里的白蔷薇暗出，其余座位随后决定。','第二轮 · 暗出','你先出牌'],
-face2:['最后一次揭晓','桌上的两张暗牌已经混洗。点「翻开暗牌」，看看白蔷薇有没有遇到刀。','第二轮 · 公共牌','两张暗牌'],
-end:['白蔷薇阵营获胜','本轮翻出白蔷薇与司教，没有刀。司教也算一枚花苞，献祭区现有 '+total+' 枚花苞，白蔷薇安全入场。桌边现已公开这次排演的身份。','终局 · 身份公开','白蔷薇胜']};
-const g=guides[stage];hint(...g);const H=$('hand');let hot=null,actFn=null;
-switch(stage){
-case 'deal':next('天黑请闭眼',()=>after('sleep'));break;
-case 'sleep':next('进入夜间视野',()=>after('wake'));break;
-case 'wake':next('闭眼，进入白昼',()=>after('coin'));break;
-case 'coin':next('发动联结',()=>after('bind'));break;
-case 'bind':next('扣合锁链',pair.length===2?()=>{plan();after('bound')}:null);break;
-case 'bound':{const linkedOrder=order.filter(i=>pair.includes(i));$('desc').textContent=names[linkedOrder[0]]+'先行动，选择'+(plays[linkedOrder[0]]?'暗出一张':'跳过')+'。锁链另一端的'+names[linkedOrder[1]]+'本轮也必须'+(plays[linkedOrder[0]]?'出一张牌。':'跳过。');next('看各席行动',()=>after('firstplay'));break}
-case 'firstplay':{const counts=order.filter(i=>i!==0&&plays[i]).length;$('desc').textContent='前面已有 '+counts+' 人出牌。'+(plays[0]?'点「幽魂」暗出，先把白蔷薇留在手里。':'相连的座位选择跳过，你这一轮也必须跳过。');if(plays[0]){hot='幽魂';actFn=()=>firstReveal()}else next('跟随跳过',firstReveal);break}
-case 'face1':showPile(pile);$('desc').textContent='公开牌里没有刀，献祭区累计 '+total+' 枚花苞。白蔷薇还在你手里，所以对局继续。';next('接过金币',()=>after('target'));break;
-case 'fan':fan();break;
-case 'peek': {
-  const area = document.createElement('div');
-  area.className = 'private';
-  area.id = 'peekCard';
-  area.append(card(borrowed));
-  act.append(area);
-  next('把牌还给' + names[target], restore);
-  $('next').onpointerup = event => {
-    const releasedOnButton = event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY));
-    if (event.pointerType === 'touch' && event.isPrimary && releasedOnButton) restore();
-  };
-  break;
-}
-case 'secondplay':hot='白蔷薇';actFn=()=>{hands[0].splice(hands[0].indexOf('白蔷薇'),1);hands[1].splice(hands[1].indexOf('司教'),1);after('face2')};break;
-case 'face2':showPile([null,null]);next('翻开暗牌',()=>{total++;after('end')});break;
-case 'end':showPile(['白蔷薇','司教']);next('再玩一次',reset);break;
-}
-hands[0].forEach((v,i)=>{const enabled=v===hot;const e=card(v,enabled);if(enabled){e.classList.add('can');e.setAttribute('aria-label','暗出'+v);e.onclick=()=>playFrom(e,actFn)}H.append(e)});if(!hands[0].length)H.textContent='手牌已出完';
-}
-function plan(){plays=names.map((_,i)=>i<3);const seq=order.filter(i=>pair.includes(i));plays[seq[1]]=plays[seq[0]]}
-function firstReveal(){const choices=names.map((_,i)=>[1,2,3].includes(i)?'信者':'幽魂');pile=[];order.forEach(i=>{if(plays[i]){const v=choices[i];hands[i].splice(hands[i].indexOf(v),1);pile.push(v);if(v==='信者')total++}});pile=mix(pile);after('face1')}
-function showPile(list){const group=document.createElement('div');group.className='cards tableCards';list.forEach((v,i)=>{const c=card(v);c.classList.add('pop');c.style.animationDelay=i*80+'ms';group.append(c)});$('action').append(group)}
-function fan(){const group=document.createElement('div');group.className='fan';const zone=document.createElement('div');zone.className='peekZone';zone.textContent='↓　拉到这里查看';zone.id='drop';
-fanOrder.forEach((idx,slot)=>{const c=card(null,true);c.setAttribute('aria-label','抽第'+(slot+1)+'张暗牌');c.style.setProperty('--angle',(slot-(fanOrder.length-1)/2)*11+'deg');group.append(c);let drag=null,offset=0;
-c.onpointerdown=e=>{if(pending)return;drag={y:e.clientY,x:e.clientX};offset=0;c.setPointerCapture(e.pointerId)};
-c.onpointermove=e=>{if(!drag)return;offset=Math.max(0,e.clientY-drag.y);c.style.transform='translate('+((e.clientX-drag.x)*.65)+'px,'+offset+'px) rotate(0deg)';c.style.zIndex=4};
-c.onpointercancel=()=>{drag=null;c.style.transform='';c.style.zIndex=''};
-c.onpointerup=e=>{if(!drag)return;drag=null;if(offset<7||offset>=25){pull(c,idx,slot)}else{c.style.transform='';c.style.zIndex=''}};
-c.onclick=e=>{if(e.detail===0&&!pending)pull(c,idx,slot)}});
-$('action').append(group,zone);
-const origin=rect(seat(target).querySelector('.avatar'));
-[...group.children].forEach((c,index)=>{const box=rect(c);const dx=origin.left+origin.width/2-box.left-box.width/2,dy=origin.top+origin.height/2-box.top-box.height/2;
-if(!reduced)c.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.33)',opacity:.25},{transform:'rotate('+c.style.getPropertyValue('--angle')+')',opacity:1}],{duration:390,delay:index*45,easing:'ease-out',fill:'backwards'})})}
-function rect(el){return el.getBoundingClientRect()}
-async function fly(el,to,face=null){const a=rect(el),b=rect(to),g=face===null?el.cloneNode(true):card(face);g.removeAttribute('id');g.className='card flight'+(face===null&&el.classList.contains('back')?' back':'');Object.assign(g.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px',transform:'none',visibility:'visible'});document.body.append(g);el.classList.add('moving');const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;try{await g.animate([{transform:'translate(0,0) rotate(-4deg)',opacity:1},{transform:'translate('+dx*.48+'px,'+(dy*.5-18)+'px) rotate(5deg) scale(1.09)',offset:.5},{transform:'translate('+dx+'px,'+dy+'px) rotate(0deg) scale(.84)'}],{duration:reduced?1:510,easing:'ease-in-out',fill:'forwards'}).finished}finally{g.remove();el.classList.remove('moving')}}
-async function playFrom(el,fn){if(pending)return;const stamp=gen;pending=true;await fly(el,$('mid'));if(stamp!==gen)return;pending=false;fn()}
-async function pull(c,idx,slot){if(pending)return;const stamp=gen;pending=true;borrowed=hands[target][idx];sourceSlot=slot;await fly(c,$('drop'));if(stamp!==gen)return;pending=false;after('peek')}
-async function restore(){if(pending)return;pending=true;const stamp=gen;const el=$('peekCard').firstChild;el.className='card back';el.replaceChildren();await fly(el,seat(target));if(stamp!==gen)return;pending=false;after('secondplay')}
-$('restart').onclick=reset;window.addEventListener('resize',lines);$('count').onchange=()=>{setSize(Number($('count').value));reset()};setSize(Number($('count').value));reset();
-</script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1a110c">
+  <title>血与刃的白蔷薇 · 单人排演</title>
+  <link rel="stylesheet" href="./table-art/candlelight.css">
+  <link rel="stylesheet" href="./solo-candlelight.css">
+  <link rel="stylesheet" href="./table-art/first-person.css">
+  <script type="module" src="./solo.js"></script>
+</head>
+<body>
+  <main class="game coven-room first-person" data-visual="candlelight">
+    <header class="top">
+      <h1><a href="./"><span class="crest" aria-hidden="true"><span>✿</span></span>血与刃的白蔷薇</a></h1>
+      <div class="table-tools">
+        <select id="count" aria-label="牌桌人数"><option value="5">5 人桌</option><option value="6">6 人桌</option><option value="7">7 人桌</option><option value="8">8 人桌</option><option value="9">9 人桌</option><option value="10" selected>10 人桌</option></select>
+        <button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button>
+      </div>
+    </header>
+    <div class="arena first-person stage-table" id="arena">
+      <div class="ring coven-table"></div>
+      <svg class="threads" id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div id="seats" aria-label="对手席位"></div>
+      <div class="table-center" id="mid"><i class="round-flower" aria-hidden="true">✿</i><strong class="round-label" id="phase"></strong><div class="public-cards" id="public-cards" aria-label="公开牌面"></div></div>
+      <div class="table-progress" id="score"></div>
+    </div>
+    <section class="controls" aria-label="本席手牌与操作">
+      <div class="traytop"><span id="role">白蔷薇</span><span id="spell"></span><button id="restart" class="sub" type="button">重看</button></div>
+      <p id="desc" aria-live="polite"></p>
+      <div id="action"></div>
+      <div class="hand-dock">
+        <div class="viewer-slot" id="viewer-slot"></div>
+        <div class="hand-cards cards" id="hand" aria-label="手牌"></div>
+      </div>
+      <footer><button id="pass" class="sub" type="button" hidden>不出牌</button><button id="next" class="primary" type="button"></button></footer>
+    </section>
+    <template id="seat-template">
+      <div class="seat">
+        <button type="button" class="seat-medallion" disabled><span class="avatar coven-portrait"><span class="hood-eyes"></span></span><span class="wick" aria-hidden="true"></span><span class="seat-plaque" aria-hidden="true"></span></button>
+        <b class="seat-name"></b><small class="seat-status"></small><span class="seat-token" aria-hidden="true"></span>
+      </div>
+    </template>
+  </main>
+  <dialog class="local-art" id="local-art" aria-labelledby="local-art-title">
+    <h2 id="local-art-title">本机牌面</h2>
+    <p>选择以牌名或 c0–c6 命名的七张图。仅保存在这个浏览器。</p>
+    <input id="local-art-files" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择本机牌图" multiple>
+    <p id="local-art-status" role="status"></p>
+    <form method="dialog"><button id="local-art-reset" type="button">恢复默认</button><button>完成</button></form>
+  </dialog>
+</body>
+</html>
