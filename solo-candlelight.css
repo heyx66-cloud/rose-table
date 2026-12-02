@@ -108,7 +108,7 @@ footer button { flex: 1 1 0; }
 .primary:disabled, .sub:disabled { opacity: .55; cursor: default; }
 .flight { pointer-events: none; position: fixed; z-index: 50; margin: 0; transform-origin: center; will-change: transform; }
 
-#arena[data-dense="true"] .table-hud { inset-block-start: 28%; }
+#arena[data-dense="true"]:not(:has(.seat-decision:not(:empty))) { --hud-top: 28%; }
 #arena[data-dense="true"] .table-center:has(.public-cards > *) { align-content: start; }
 @media (max-width: 380px), (orientation: landscape) and (max-height: 420px) {
   #arena[data-dense="true"] .table-progress { font-size: .67rem; }
@@ -119,7 +119,7 @@ footer button { flex: 1 1 0; }
   #arena[data-dense="true"] .crystal-trail { display: flex; max-width: min(78%, 142px); gap: 2px; font-size: .61rem; }
   #arena[data-dense="true"] .crystal-trail li { padding: 2px 3px; }
   #arena[data-dense="true"] .public-cards > .card { width: clamp(19px, 5.5svh, 25px); }
-  #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) { width: 105px; }
+  #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) { width: 90px; }
   #arena[data-dense="true"] .public-cards:has(> :nth-child(6)) > .card { width: 100%; }
   #arena[data-dense="true"] .public-cards .paper-title { font-size: clamp(.4rem, 26cqw, .66rem); }
 }

@@ -40,7 +40,7 @@
 .table-hud {
   position: absolute;
   z-index: 3;
-  inset: 23% 17% 9%;
+  inset: var(--hud-top, 23%) 17% 9%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
@@ -48,6 +48,7 @@
   gap: 6px;
   pointer-events: none;
 }
+.first-person.stage-table:has(.seat-decision:not(:empty)) { --hud-top: 34%; }
 .table-hud .table-center {
   grid-area: 2 / 1;
   display: grid;
@@ -77,7 +78,7 @@
 }
 .bud-row { display: grid; grid-template-columns: max-content auto 25px; align-items: center; gap: 4px; white-space: nowrap; }
 .bud-row strong { text-align: right; font-variant-numeric: tabular-nums; }
-.bud-track { display: grid; grid-template-columns: repeat(7, var(--bud-width, 8px)); gap: 2px; }
+.bud-track { display: grid; grid-auto-flow: column; grid-auto-columns: var(--bud-width, 8px); gap: 2px; }
 .bud-track i { width: var(--bud-width, 8px); height: 9px; border-radius: 70% 22% 70% 70%; rotate: -45deg; border: 1px solid #aa8b66; background: #0f0805; }
 .bud-row[data-tone="ivory"] .filled { border-color: #ffdfb0; background: #f7e7ca; box-shadow: 0 0 4px #f5c38770; }
 .bud-row[data-tone="wine"] .bud-track i { border-color: #ab5d59; }
@@ -225,16 +226,18 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   .first-person { --table-seat-width: 48px; --table-portrait-width: 34px; }
   .first-person .coven-table { inset-inline: 8%; }
   .crystal-trail { font-size: .61rem; }
-  .public-cards:has(> :nth-child(6)) { width: min(78%, 120px); }
+  .public-cards:has(> :nth-child(6)) { width: min(78%, 90px); gap: 2px; }
+  .table-hud .table-center:has(.public-cards > :nth-child(6)) { gap: 3px; }
+  .table-center:has(.public-cards > :nth-child(6)) .round-label { font-size: 1rem; }
 }
 @media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
   .first-person { --table-seat-width: clamp(43px, 13svh, 65px); --table-portrait-width: clamp(30px, 9svh, 44px); --hand-paper-width: clamp(39px, 13svh, 61px); }
   .first-person.stage-table { height: clamp(247px, calc(100svh - 66px), 485px); }
-  .table-hud { inset: 22% 16% 7%; gap: 3px; }
+  .table-hud { inset: var(--hud-top, 22%) 16% 7%; gap: 3px; }
   .table-hud .table-center { gap: 2px; }
   .table-center:has(.public-cards > *) .round-label { font-size: 1.05rem; }
   .public-cards > *, .public-cards .match-card { width: clamp(24px, 6vw, 36px); }
-  .public-cards:has(> :nth-child(6)) { width: min(78%, clamp(106px, calc(40svh - 22px), 150px)); }
+  .public-cards:has(> :nth-child(6)) { width: min(78%, clamp(90px, calc(40svh - 38px), 150px)); gap: 2px; }
   .public-cards:has(> :nth-child(6)) > * { width: 100%; }
   .first-person .public-cards > .match-card > small { font-size: .55rem; letter-spacing: 0; }
   .crystal-trail { font-size: .66rem; }
