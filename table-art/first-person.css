@@ -397,6 +397,11 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%;
   border: 1px solid #ac8a5c; background: #302319; font: 19px/1 Georgia, serif;
 }
+#table-music[data-playing="external"] span { border-color: #eecb86; }
+.official-music-player {
+  display: block; grid-column: 1 / -1; width: min(100%, 330px); height: 86px;
+  margin: 0 0 0 auto; border: 0;
+}
 #table-music[data-playing="true"] span { animation: table-music-turn 4s linear infinite; }
 @keyframes table-music-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #table-music[data-playing="true"] span { animation: none; } }
