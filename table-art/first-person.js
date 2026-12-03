@@ -95,23 +95,31 @@ function giftText(gift, names) {
     : [giver, ' 将 1 张幽魂交给了 ', playerName(gift.to, names)];
 }
 
-export function recognitionCall(board) {
-  if (!board?.night) return '';
-  if (board.spell === 9) return '暗刃请睁眼';
-  return board.seats.length >= 7 ? '白蔷薇、司教、双刃、巨刃请睁眼' : '白蔷薇、司教、双刃请睁眼';
+export function recognitionRoles(board) {
+  if (!board?.night) return [];
+  if (board.spell === 9) return ['暗刃'];
+  const roles = ['白蔷薇', '司教', '双刃'];
+  if (board.seats.length >= 7) roles.push('巨刃');
+  return roles;
 }
 
 export function paintTransfer(node, board) {
   if (!node) return;
-  const call = recognitionCall(board);
-  node.classList.toggle('recognition-call', Boolean(call));
-  if (call) {
+  const roles = recognitionRoles(board);
+  node.classList.toggle('recognition-call', roles.length > 0);
+  if (roles.length) {
     const privateNote = board.spell === 9 && board.role === '暗刃' && board.signals?.length === 2;
-    const stamp = call + (privateNote ? '/signals' : '');
+    const stamp = roles.join('/') + (privateNote ? '/signals' : '');
     if (node.dataset.transfer === stamp) return;
     node.dataset.transfer = stamp;
     node.hidden = false;
-    node.textContent = call;
+    const phrases = roles.map((role, i) => i < roles.length - 1 ? role + '、' : role);
+    phrases.push('请睁眼');
+    node.replaceChildren(...phrases.map(text => {
+      const phrase = document.createElement('span');
+      phrase.textContent = text;
+      return phrase;
+    }));
     if (privateNote) {
       const note = document.createElement('small');
       note.className = 'night-signals-note';

@@ -239,3 +239,11 @@ footer button { flex: 1 1 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+@media (orientation: portrait) {
+  .game.night #arena { height: clamp(200px, calc(100svh - 305px - var(--table-meta-height) - var(--star-space, 0px)), 500px); }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  .game.night #arena { height: clamp(182px, calc(100svh - 372px), 226px); }
+  .game.night .table-meta { height: auto; }
+}

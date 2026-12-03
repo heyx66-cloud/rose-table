@@ -119,13 +119,14 @@
   font-size: clamp(14px, 3.7vw, 17px);
   line-height: 1.45;
 }
+.recognition-call > span { display: inline-block; }
 .coin-transfer .night-signals-note {
   display: block;
   margin-top: .3em;
   color: #efe2ca;
   font-size: .94em;
   font-weight: 400;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .opening-identity .identity-frame {
   width: min(56vw, 28vh, 218px);
