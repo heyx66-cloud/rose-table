@@ -5,6 +5,7 @@ import {
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
 const seatKey = code => `br.room.v1.${code}`;
+const leaveKey = code => `br.room.v1.leaving.${code}`;
 const lastRoomKey = 'br.room.v1.last';
 const nicknameKey = 'br.room.v1.nickname';
 const createKey = 'br.room.v1.pending';
@@ -19,6 +20,7 @@ let view;
 let token;
 let joinMode = Boolean(roomCode);
 let connected = false;
+let leaving = false;
 let polling = false;
 let actionPending = false;
 let actionFailure;
@@ -107,6 +109,7 @@ async function request(path, bearer, payload = {}) {
   if (!response.ok || !data) {
     const error = new Error(data?.message ?? '房间暂时连不上，请稍后再试');
     error.status = response.status;
+    error.code = data?.error;
     throw error;
   }
   return data;
@@ -169,7 +172,11 @@ function paintRoom() {
   element('room').classList.toggle('first-person', Boolean(board));
   element('table-stage').classList.toggle('first-person', Boolean(board));
   element('table-stage').classList.toggle('stage-table', Boolean(board));
-  element('game-tools').hidden = !board;
+  element('game-tools').hidden = false;
+  element('local-art-open').hidden = !board;
+  if (element('leave-warning')) element('leave-warning').textContent = view.match?.aborted || board?.winner
+    ? '退出后将返回首页。' : running ? '退出后，全桌对局会立即中止。'
+    : '退出后将释放你的座位。如果此时已经开局，全桌对局会立即中止。';
   const unavailable = view.matchUnavailable ? '对局暂不可用' : '';
   setMessage('player-status', board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
@@ -198,6 +205,9 @@ function paintRoom() {
   if (connection.textContent !== status) connection.textContent = status;
   connection.dataset.online = String(connected);
 
+  for (const [number, row] of seatRows) {
+    if (number > count) { row.remove(); seatRows.delete(number); }
+  }
   for (const seat of view.seats) {
     let row = seatRows.get(seat.number);
     if (!row) {
@@ -435,6 +445,7 @@ function paintMatch() {
     paintedMatch = signature;
     const decisions = match?.prompt?.choices ?? [];
     const cards = (match?.hand ?? []).map((card, index) => cardFace(card, decisions.find(item => item.id === `play:${index}`)));
+    element('match-hand').style.setProperty('--hand-count', Math.max(1, cards.length));
     element('match-hand').replaceChildren(...cards);
     paintBoard(match?.board);
     setMessage('match-notice', match?.board ? (match.board.winner ? match.board.history.at(-1) : '') : match?.notice);
@@ -545,13 +556,19 @@ function schedulePoll(milliseconds = document.hidden ? 12_000
 }
 
 async function poll() {
-  if (!view || polling) return;
+  if (!view || polling || leaving) return;
   polling = true;
   try {
-    accept(await request(`/${roomCode}/state`, token));
+    const next = await request(`/${roomCode}/state`, token);
+    if (!leaving) accept(next);
   } catch (error) {
+    if (leaving) return;
     connected = false;
-    if (error.status === 404 || error.status === 401) {
+    if ([401, 404, 410].includes(error.status)) {
+      clearSeat();
+      history.replaceState(null, '', roomURL());
+      roomCode = null;
+      joinMode = false;
       view = undefined;
       showEntry(error.message);
       return;
@@ -559,7 +576,7 @@ async function poll() {
     paintRoom();
   } finally {
     polling = false;
-    if (view) schedulePoll(connected ? undefined : 2_500);
+    if (view && !leaving) schedulePoll(connected ? undefined : 2_500);
   }
 }
 
@@ -593,6 +610,11 @@ element('entry-form').addEventListener('submit', async event => {
     } catch { /* The seat credential has already been saved. */ }
     showRoom(next);
   } catch (error) {
+    if (error.status === 410) {
+      const code = joinMode ? roomCode ?? element('room-code').value.replace(/[\s-]/g, '').toUpperCase() : null;
+      const key = code ? seatKey(code) : createKey;
+      if (readKey(key) === token) localStorage.removeItem(key);
+    }
     setMessage('entry-error', error.message);
   } finally {
     button.disabled = false;
@@ -600,7 +622,7 @@ element('entry-form').addEventListener('submit', async event => {
 });
 
 async function submitRoom(operation, payload) {
-  if (actionPending || !view || !connected) return;
+  if (leaving || actionPending || !view || !connected) return;
   actionPending = true;
   actionFailure = undefined;
   paintActionFailure();
@@ -616,6 +638,56 @@ async function submitRoom(operation, payload) {
     if (view) paintRoom();
   }
 }
+
+function clearSeat() {
+  if (readKey(seatKey(roomCode)) === token) {
+    localStorage.removeItem(seatKey(roomCode));
+    if (readKey(lastRoomKey) === roomCode) localStorage.removeItem(lastRoomKey);
+  }
+  if (readKey(leaveKey(roomCode)) === token) localStorage.removeItem(leaveKey(roomCode));
+  if (readKey(createKey) === token) localStorage.removeItem(createKey);
+}
+
+function openLeave() {
+  const dialog = element('leave-dialog');
+  if (!dialog.open) dialog.showModal();
+}
+
+async function leaveRoom() {
+  const confirm = element('leave-confirm');
+  if (confirm.disabled) return;
+  confirm.disabled = true;
+  element('leave-cancel').disabled = true;
+  leaving = true;
+  clearTimeout(timer);
+  setMessage('leave-error');
+  try {
+    if (readKey(seatKey(roomCode)) === token) storeSeatToken(leaveKey(roomCode), token);
+    try { await request(`/${roomCode}/leave`, token); }
+    catch (error) {
+      if (error.status === 404 && error.code === 'notFound') {
+        // An older endpoint also returns 404 for the unknown leave route. Confirm the room itself is gone.
+        try { await request(`/${roomCode}/state`, token); throw new Error('服务正在更新，请稍后重试退出'); }
+        catch (stateError) { if (![401, 404, 410].includes(stateError.status)) throw stateError; }
+      } else if (![401, 410].includes(error.status)) throw error;
+    }
+    clearSeat();
+    const home = new URL(pagesApi ? '../' : '.', entryURL);
+    home.hash = privateCardFragment();
+    location.replace(home);
+  } catch (error) {
+    setMessage('leave-error', error.message);
+    confirm.textContent = '重试退出';
+    confirm.disabled = false;
+  }
+}
+
+element('leave-room')?.addEventListener('click', openLeave);
+document.querySelector('.brand a').addEventListener('click', event => {
+  if (view && element('leave-dialog')) { event.preventDefault(); openLeave(); }
+});
+element('leave-confirm')?.addEventListener('click', leaveRoom);
+element('leave-dialog')?.addEventListener('cancel', event => { if (leaving) event.preventDefault(); });
 
 element('ready-button').addEventListener('click', () => {
   if (!view || view.match || view.matchUnavailable) return;
@@ -651,12 +723,24 @@ window.addEventListener('offline', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(0); });
 
-if (roomCode && (token = readKey(seatKey(roomCode)))) {
+if (roomCode && element('leave-dialog') && (token = readKey(leaveKey(roomCode))) && token === readKey(seatKey(roomCode))) {
+  element('leave-warning').textContent = '正在完成上次确认的退出。';
+  openLeave();
+  await leaveRoom();
+} else if (roomCode && (token = readKey(seatKey(roomCode)))) {
   element('loading').hidden = false;
   try {
     showRoom(await request(`/${roomCode}/state`, token));
   } catch (error) {
-    if (error.status === 401 || error.status === 404) showEntry(error.status === 404 ? error.message : '');
+    if ([401, 404, 410].includes(error.status)) {
+      clearSeat();
+      if (error.status === 410) {
+        roomCode = null;
+        joinMode = false;
+        history.replaceState(null, '', roomURL());
+      }
+      showEntry(error.status === 401 ? '' : error.message);
+    }
     else {
       showEntry(error.message);
       element('nickname').hidden = true;

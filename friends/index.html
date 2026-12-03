@@ -10,8 +10,8 @@
   <title>血与刃的白蔷薇 · 好友房</title>
   <link rel="stylesheet" href="./table-art/candlelight.css">
   <link rel="stylesheet" href="./candle-room.css">
-  <link rel="stylesheet" href="./table-art/first-person.css">
-  <script type="module" src="./candle-room.js"></script>
+  <link rel="stylesheet" href="./table-art/first-person.css?v=leave1">
+  <script type="module" src="./candle-room.js?v=leave1"></script>
 </head>
 <body>
   <main class="shell coven-room" id="shell">
@@ -26,7 +26,7 @@
           <span>血与刃的白蔷薇</span>
         </a>
         <span class="capacity">5–10 人</span>
-        <div class="game-tools" hidden id="game-tools"><span id="game-connection" role="status" hidden></span><button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button></div>
+        <div class="game-tools" hidden id="game-tools"><span id="game-connection" role="status" hidden></span><button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button><button class="text-button" id="leave-room" type="button">退出房间</button></div>
       </header>
       <p class="error" id="private-art-error" role="alert" hidden></p>
 
@@ -117,6 +117,12 @@
     <input id="local-art-files" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择本机牌图" multiple>
     <p id="local-art-status" role="status"></p>
     <form method="dialog"><button id="local-art-reset" type="button">恢复默认</button><button>完成</button></form>
+  </dialog>
+  <dialog id="leave-dialog" class="local-art" aria-labelledby="leave-title" aria-describedby="leave-warning">
+    <h2 id="leave-title">退出房间？</h2>
+    <p id="leave-warning"></p>
+    <p class="error" id="leave-error" role="alert" hidden></p>
+    <form method="dialog"><button id="leave-cancel" autofocus>取消</button><button id="leave-confirm" type="button">确认退出</button></form>
   </dialog>
 </body>
 </html>
