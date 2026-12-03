@@ -322,7 +322,6 @@ function advanceRose(m, actor, choice, now, automated) {
   } else if (kind === 'draw') {
     const hand = m.hands[m.peekTarget];
     m.peekCard = hand[randomIndex(hand.length)].label;
-    m.notices[actor] = '你抽到的是「'+m.peekCard+'」。';
     next = phaseFor(m,'return','私下看牌',actor,'看完后将牌放回原席。',[option('return','归还手牌')]);
   } else if (kind === 'return') next = playStep(m);
   else if (kind === 'play') {
@@ -374,7 +373,7 @@ function roseView(m, seat) {
     ...(m.step.kind === 'nightCue' && {nightCue:true}),
     ...(m.step.kind === 'crystalCue' && {crystalCue:true}),
     ...(['draw','return'].includes(m.step.kind) && seat === m.coin && {peekTarget:m.peekTarget+1}),
-    ...(inspection === 'returned' && seat === m.coin && {inspectedSeat:m.peekTarget+1}),
+    ...(inspection && inspection !== 'selected' && {inspectedSeat:m.peekTarget+1}),
     ...(inspection && inspection !== 'selected' && (seat === m.peekTarget || seat === m.coin) && {inspectedFace:m.peekCard}),
     ...(m.step.kind === 'return' && seat === m.coin && {peekCard:m.peekCard}),
     ...(isRevealed && {revealed:m.revealed}),

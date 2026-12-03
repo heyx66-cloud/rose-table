@@ -516,3 +516,4 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 }
 
 .game:has(#next[data-choice="ready"]) .hand-dock .viewer-slot { padding-block-start: 0; }
+@media (orientation: portrait) { .game.night:has(#next[data-choice="ack"]) #arena { height: clamp(190px, calc(100svh - 305px - var(--table-meta-height)), 480px); } }

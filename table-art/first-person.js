@@ -141,16 +141,13 @@ function announcementParts(match, me, names) {
     return [...from, ' 将 1 张幽魂交给了 ', gift.to, '。'];
   }
   if (b.inspection) {
-    if (b.myHandInspected) return b.inspectedFace ? [actor, '看过了你的『' + b.inspectedFace + '』。'] : [];
-    if (actor === me && b.inspection === 'returned' && b.inspectedSeat) {
-      return [...from, ' 已将「' + b.inspectedFace + '」归还给 ', b.inspectedSeat, '。'];
+    if (b.inspection !== 'selected') {
+      if (me === actor) return ['你偷看了' + b.inspectedSeat + '号的' + b.inspectedFace + '牌。'];
+      if (b.myHandInspected) return [actor + '号偷看了你的' + b.inspectedFace + '牌。'];
+      return [actor + '号偷看了一张' + b.inspectedSeat + '号的手牌。'];
     }
-    if (actor === me && b.peekTarget) {
-      return [...from, ' 正在抽看 ', b.peekTarget,
-        b.peekCard ? ' 的手牌，抽到「' + b.peekCard + '」，请归还。' : ' 的手牌，请抽一张。'];
-    }
-    const verb = {selected:'准备抽看', drawn:'正在查看', returned:'已看完并归还'}[b.inspection];
-    return [...from, ' ' + verb + '一张手牌。'];
+    if (actor === me) return [...from, ' 正在抽看 ', b.peekTarget, ' 的手牌，请抽一张。'];
+    return b.myHandInspected ? [] : [...from, ' 准备抽看一张手牌。'];
   }
   if ((b.spell === 3 || b.spell === 4) && played) {
     const neighbor = (actor - 1 + (b.spell === 3 ? -1 : 1) + played.length) % played.length + 1;
@@ -198,9 +195,9 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
   if (prior) cancelAnimationFrame(prior.frame);
   const state = {key, frame:0};
   announcements.set(node, state);
-  const privateReceipt = match?.board?.myHandInspected && match.board.inspectedFace;
+  const inspectionResult = ['drawn', 'returned'].includes(match?.board?.inspection);
   let replay = false;
-  if (privateReceipt) {
+  if (inspectionResult) {
     const receiptKey = 'rose.inspection.' + JSON.stringify([gameKey, me]);
     const round = String(match.board.round);
     try {
@@ -238,7 +235,7 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
     }
   }
   state.finish = () => { cancelAnimationFrame(state.frame); show(Infinity); state.finish = null; };
-  if (privateReceipt || match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
+  if (inspectionResult || match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
   else {
     const started = performance.now();
     const interval = Math.min(20, 240 / text.length);
