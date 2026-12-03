@@ -50,7 +50,7 @@ function chooseBotChoice(view, memory, seat) {
 
 export function createSoloTable(count, onChange, saved) {
   const match = saved?.match ?? newMatch(roseProfile, count);
-  if (saved) advanceMatchClock(match, roseProfile, Date.now());
+  let lastStep = match.step;
   const memories = Array.from({ length: count - 1 }, (_, i) => ({
     eyes: new Set(saved?.memories[i]?.eyes),
     flowers: new Set(saved?.memories[i]?.flowers),
@@ -80,15 +80,25 @@ export function createSoloTable(count, onChange, saved) {
 
   function progress() {
     const now = Date.now();
-    advanceMatchClock(match, roseProfile, now);
+    if (!match.step.awaitPaint) advanceMatchClock(match, roseProfile, now);
     if (match.step.deadline <= now && view().prompt) randomMatchChoice(match, roseProfile, 0, now);
     // Acknowledgements from computers can share one frame. A player prompt is never automated.
     while (botTurn(true)) { /* Consume ready/ack prompts. */ }
     roseProfile.rememberSight(match, 0);
+    if (match.step !== lastStep && match.step.kind === 'coinCue') match.step.awaitPaint = true;
+    lastStep = match.step;
     const own = view();
     onChange(own, snapshot());
     if (stopped) return;
-    if (match.step.until !== undefined) {
+    if (match.step.awaitPaint) {
+      const cue = match.step;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (stopped || match.step !== cue) return;
+        delete cue.awaitPaint;
+        cue.until = Date.now() + cue.duration;
+        progress();
+      }));
+    } else if (match.step.until !== undefined) {
       timer = setTimeout(() => {
         advanceMatchClock(match, roseProfile, Date.now());
         progress();

@@ -546,3 +546,16 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   #table-stage:has(#roster > :nth-child(8)):has(#revealed-tray > *) { min-height: 325px; }
 }
 @keyframes seat-card-arrive { from { opacity: .15; } }
+
+@font-face {
+  font-family: 'Rose Table Fraktur Han';
+  src: url('./role-fraktur-han.woff2') format('woff2');
+  font-weight: 650;
+  font-display: swap;
+}
+:is(.hand-heading, .traytop) > :is(#my-role, #role) {
+  font-family: 'Rose Table Fraktur Han', serif;
+  font-weight: 650;
+  font-size: clamp(18px, 4.6vw, 22px);
+  line-height: 1.15;
+}

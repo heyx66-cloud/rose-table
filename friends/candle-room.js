@@ -29,6 +29,7 @@ let actionPending = false;
 let actionFailure;
 let timer;
 let paintedCue;
+const cueClient = crypto.randomUUID();
 const copiedTimers = new WeakMap();
 let paintedMatch;
 let selectedPlay;
@@ -98,7 +99,8 @@ function roomURL(code) {
 
 async function request(path, bearer, payload = {}) {
   if (roomCode && bearer === token && path.startsWith('/' + roomCode + '/')) {
-    payload = {...payload, cueScreen:!document.hidden, ...paintedCue};
+    payload = {...payload, cueClient, cueScreen:!document.hidden, cueGame:view?.game, cuePhase:view?.match?.phase ?? 0,
+      cueRead:Boolean(paintedCue && paintedCue.cueGame === view?.game && paintedCue.cuePhase === view?.match?.phase)};
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
@@ -587,12 +589,12 @@ function accept(next) {
       }
     }
   } else paintRoom();
-  if (!next.match?.board?.openingReceipt) paintedCue = undefined;
+  if (!next.match?.board?.coinReceipt) paintedCue = undefined;
   else if (!paintedCue && !document.hidden) {
     const {game, room, match:{phase}} = next;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (document.hidden || view?.room !== room || view.game !== game ||
-          view.match?.phase !== phase || !view.match.board.openingReceipt || paintedCue) return;
+          view.match?.phase !== phase || !view.match.board.coinReceipt || paintedCue) return;
       paintedCue = {cueGame:game, cuePhase:phase};
       schedulePoll(0);
     }));
@@ -620,7 +622,7 @@ function showRoom(next) {
 }
 
 function schedulePoll(milliseconds = document.hidden ? 12_000
-  : (view?.match?.board?.night || view?.match?.board?.nightCue || view?.match?.board?.openingCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
+  : (view?.match?.board?.night || view?.match?.board?.nightCue || view?.match?.board?.coinCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
   clearTimeout(timer);
   timer = setTimeout(poll, milliseconds);
 }
@@ -815,7 +817,7 @@ window.addEventListener('offline', () => {
   connected = false;
   if (view) paintRoom();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden || view?.match?.board?.openingCue) schedulePoll(0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || view?.match?.board?.coinCue) schedulePoll(0); });
 
 const resumedLeave = roomCode && pendingLeave();
 if (resumedLeave && element('leave-dialog') && (token = resumedLeave.token) && token === readKey(seatKey(roomCode))) {

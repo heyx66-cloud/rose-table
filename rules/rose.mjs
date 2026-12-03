@@ -6,8 +6,7 @@ const buds = ['bishop', 'believer'];
 const awake = ['rose', 'bishop', 'double', 'great'];
 const NIGHT_CUE_MS = 3600;
 const MOON_REVEAL_MS = 1850;
-const HANDOFF_MS = 3200;
-const OPENING_CUE_MS = 5000;
+const COIN_CUE_MS = 5000;
 // Printed board targets in seat-count order: sacrifices, deaths.
 function boardGoals(count) {
   return [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]][count - 5];
@@ -92,8 +91,9 @@ function roundSeats(m) {
 }
 
 function tickRose(m, now) {
-  if (m.step.kind === 'openingSync' && (!m.step.waiting.length || now >= m.step.until)) return openingCue(m, now);
-  if (['openingCue', 'handoff'].includes(m.step.kind) && now >= m.step.until) return resolveSpell(m, now);
+  if (m.step.kind === 'coinSync' && (!m.step.waiting.length || now >= m.step.until)) return coinCue(m, now);
+  if (m.step.kind === 'handoff') return coinCue(m, now);
+  if (m.step.kind === 'coinCue' && now >= m.step.until) return resolveSpell(m, now);
   if (m.step.kind === 'coin' && m.round === 1 && !m.usedCrystals?.length && m.crystals[m.coin] != null) {
     return beginSpell(m, m.coin, now);
   }
@@ -154,20 +154,16 @@ function passCoin(m) {
 function forcedTargetStep(m, eligible) {
   return chooseSeat(m, 'target', '水晶 ' + m.spell, m.coin, '指定一位有手牌的玩家本轮必须出牌。', eligible);
 }
-function openingCue(m, now) {
-  return {kind:'openingCue', label:'首轮持有金币', prompts:allSeats(m).map(() => null),
-    duration:OPENING_CUE_MS, until:now + OPENING_CUE_MS};
+function coinCue(m, now) {
+  return {kind:'coinCue', label:m.coinFrom ? '硬币已交接' : '首轮持有金币', prompts:allSeats(m).map(() => null),
+    duration:COIN_CUE_MS, until:now + COIN_CUE_MS};
 }
 function beginSpell(m, target, now) {
   m.coin = target;
   m.spell = m.crystals[target];
   (m.usedCrystals ??= []).push(m.spell);
   m.crystals[target] = null;
-  if (m.round === 1 && !m.coinFrom) return openingCue(m, now);
-  if (m.coinFrom && m.spell !== 9) {
-    return {kind:'handoff', label:'硬币已交接', prompts:allSeats(m).map(() => null), duration:HANDOFF_MS, until:now + HANDOFF_MS};
-  }
-  return resolveSpell(m, now);
+  return coinCue(m, now);
 }
 function resolveSpell(m, now) {
   const target = m.coin;
@@ -202,7 +198,7 @@ function resolveSpell(m, now) {
     case 7: return chooseSeat(m,'target',label,target,'选择自己或其他席位获得一张幽魂。',seats);
     case 8: m.forced = [left,right]; break;
     case 9: {
-      const duration = m.coinFrom ? HANDOFF_MS : MOON_REVEAL_MS;
+      const duration = MOON_REVEAL_MS;
       return {kind:'crystalCue', label, prompts:seats.map(() => null), duration, until:now + duration};
     }
   }
@@ -352,12 +348,11 @@ function roseView(m, seat) {
     ? (m.step.kind === 'draw' ? 'selected' : m.step.kind === 'return' ? 'drawn' : 'returned') : null;
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
     ...(m.round === 1 && m.spell && !isRevealed && !m.plays.some(play => play?.card) && {openingCoin:true}),
-    ...(['openingSync', 'openingCue'].includes(m.step.kind) && {openingCue:true}),
-    ...(m.step.kind === 'openingCue' && {openingUntil:m.step.until}),
-    ...(m.step.kind === 'openingSync' && m.step.waiting.includes(seat) && {openingReceipt:true}),
+    ...(['coinSync', 'coinCue'].includes(m.step.kind) && {coinCue:true}),
+    ...(m.step.kind === 'coinCue' && {coinUntil:m.step.until}),
+    ...(m.step.kind === 'coinSync' && m.step.waiting.includes(seat) && {coinReceipt:true}),
     ...(inspection && {inspection, ...(seat === m.peekTarget && {myHandInspected:true})}),
-    ...(m.coinFrom && ['handoff','target','linkFirst','linkSecond','draw','return','crystalCue',
-      'nightPrepare','nightCue','darkNight'].includes(m.step.kind) && {coinFrom:m.coinFrom}),
+    ...(m.coinFrom && !isRevealed && !m.plays.some(play => play?.card) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),
     ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
