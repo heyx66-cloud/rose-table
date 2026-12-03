@@ -1,5 +1,5 @@
-import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex } from './rules/match.mjs?v=2';
-import { roseProfile } from './rules/rose.mjs?v=swap10';
+import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=table74';
+import { roseProfile } from './rules/rose.mjs?v=table74';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -50,7 +50,7 @@ function chooseBotChoice(view, memory, seat) {
 
 export function createSoloTable(count, onChange, saved) {
   const match = saved?.match ?? newMatch(roseProfile, count);
-  if (saved?.match.step.kind === 'swapTarget') advanceMatchClock(match, roseProfile, Date.now());
+  if (saved) advanceMatchClock(match, roseProfile, Date.now());
   const memories = Array.from({ length: count - 1 }, (_, i) => ({
     eyes: new Set(saved?.memories[i]?.eyes),
     flowers: new Set(saved?.memories[i]?.flowers),
@@ -79,6 +79,9 @@ export function createSoloTable(count, onChange, saved) {
   }
 
   function progress() {
+    const now = Date.now();
+    advanceMatchClock(match, roseProfile, now);
+    if (match.step.deadline <= now && view().prompt) randomMatchChoice(match, roseProfile, 0, now);
     // Acknowledgements from computers can share one frame. A player prompt is never automated.
     while (botTurn(true)) { /* Consume ready/ack prompts. */ }
     const own = view();
@@ -91,12 +94,19 @@ export function createSoloTable(count, onChange, saved) {
       }, Math.max(0, match.step.until - Date.now()));
     } else if (!own.prompt && !own.board.winner) {
       timer = setTimeout(() => { if (botTurn()) progress(); }, 420);
+    } else if (own.prompt && own.deadline) {
+      timer = setTimeout(progress, Math.max(0, own.deadline - Date.now()));
     }
   }
 
   return {
     start: progress,
     act(phase, choice) {
+      if (!stopped && phase === match.phase && match.step.deadline <= Date.now()) {
+        clearTimeout(timer);
+        progress();
+        return false;
+      }
       if (stopped || applyMatchChoice(match, roseProfile, 0, { phase, choice }) !== 'accepted') return false;
       clearTimeout(timer);
       progress();

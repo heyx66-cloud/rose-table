@@ -41,13 +41,26 @@ const recognitionSeats = (m, kind = m.step.kind) => kind === 'night'
   : kind === 'darkNight' ? [m.roles.indexOf('dark')] : null;
 
 function tickRose(m, now) {
+  if (m.step.kind === 'coin' && m.round === 1 && !m.usedCrystals?.length && m.crystals[m.coin] != null) {
+    return beginSpell(m, m.coin, now);
+  }
+  if (m.step.kind === 'play' && [1, 12].includes(m.spell) && !m.forced.length &&
+      m.step.turn === m.coin + 1 && m.plays.every(play => play == null) &&
+      m.hands.every((hand, i) => i === m.coin ? hand.length > 0 : !hand.length)) {
+    return forcedTargetStep(m, [m.coin]);
+  }
+  // A saved nomination from the previous rules may omit the holder's own hand.
+  if (m.step.kind === 'target' && [1, 12].includes(m.spell) && m.hands[m.coin].length &&
+      !m.step.prompts[m.coin].choices.some(choice => choice.id === 'seat:' + m.coin)) {
+    return forcedTargetStep(m, allSeats(m).filter(i => m.hands[i].length));
+  }
   // Rebuild target choices for an older room saved between play and reveal.
   if (m.step.kind === 'swapTarget' && m.step.prompts[m.coin]?.choices.at(-1)?.label === '直接揭示') {
     return swapTargetStep(m);
   }
   const audience = recognitionSeats(m);
   // An in-progress room may already have every eligible reply under the previous all-seat rule.
-  if (audience?.every(i => m.replies[i]?.phase === m.phase)) return finishRecognition(m);
+  if (audience?.every(i => m.replies[i]?.phase === m.phase)) return finishRecognition(m, now);
   if (m.step.kind === 'crystalCue' && now >= m.step.until) return nightPreparation(m, 'darkNight');
   if (m.step.kind !== 'nightCue' || now < m.step.until) return;
   const kind = m.step.night;
@@ -81,6 +94,9 @@ function passCoin(m) {
   const remaining = allSeats(m).filter(i => m.crystals[i] !== null && i !== m.coin);
   return chooseSeat(m,'coin','传递奉献硬币',m.coin,'将硬币交给一位还有水晶的玩家。',remaining);
 }
+function forcedTargetStep(m, eligible) {
+  return chooseSeat(m, 'target', '水晶 ' + m.spell, m.coin, '指定一位有手牌的玩家本轮必须出牌。', eligible);
+}
 function beginSpell(m, target, now) {
   m.coin = target;
   m.spell = m.crystals[target];
@@ -96,9 +112,12 @@ function beginSpell(m, target, now) {
   const right = (target + count - 1) % count;
   const label = '水晶 ' + m.spell;
   switch (m.spell) {
-    case 1: case 12: case 11: {
+    case 1: case 12:
+      if (held.length) return forcedTargetStep(m, held);
+      break;
+    case 11: {
       const eligible = held.filter(i => i !== target);
-      if (eligible.length) return chooseSeat(m,'target',label,target,m.spell === 11 ? '抽看谁的一张手牌？' : '让谁本轮必须出牌？',eligible);
+      if (eligible.length) return chooseSeat(m,'target',label,target,'抽看谁的一张手牌？',eligible);
       break;
     }
     case 3: case 4: {
@@ -171,11 +190,11 @@ function reveal(m) {
   return acknowledge(m,'reveal','本轮揭牌','看完本轮牌面后进入下一轮。');
 }
 
-function finishRecognition(m) {
+function finishRecognition(m, now) {
   if (m.step.kind === 'darkNight') return playStep(m);
   const hand = m.hands[m.roles.indexOf('double')];
   hand[hand.findIndex(c => c.kind === 'ghost')] = card('double');
-  return passCoin(m);
+  return beginSpell(m, m.coin, now);
 }
 
 function publicSwapTarget(m) {
@@ -201,7 +220,7 @@ function advanceRose(m, actor, choice, now) {
     if (m.step.kind === 'reveal' && m.spell === 10) m.swappedSeat = publicSwapTarget(m);
     const audience = recognitionSeats(m);
     if (!(audience ?? allSeats(m)).every(i => i === actor || m.replies[i]?.phase === m.phase)) return {};
-    if (audience) next = finishRecognition(m);
+    if (audience) next = finishRecognition(m, now);
     else { m.round++; next = passCoin(m); }
   } else if (kind === 'coin') next = beginSpell(m,number,now);
   else if (kind === 'linkFirst') {
@@ -249,6 +268,7 @@ function roseView(m, seat) {
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
     ...(swapTarget && {swapTarget}),
+    ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
     signals: darkSeesSignals ? seats.filter(i => ['rose','bishop'].includes(m.roles[i])).map(i => i+1) : [],
     ...(eyes.length && {
       recognitionReady: eyes.filter(i => m.replies[i]?.phase === m.phase).length,
@@ -278,7 +298,7 @@ function roseView(m, seat) {
     plays:seats.map(i => m.plays[i] ? (m.plays[i].card ? '已盖牌':'跳过') : ''),
     seats:seats.map(i => ({count:m.hands[i].length,crystal:m.crystals[i]!==null, forced:m.forced.includes(i),...(m.winner && {role:cardNames[m.roles[i]]})}))}};
 }
-export const roseProfile = {id:'rose-rc1-v1',create:createRose,advance:advanceRose,tick:tickRose,view:roseView,
+export const roseProfile = {id:'rose-rc1-v1',actionTime:100_000,create:createRose,advance:advanceRose,tick:tickRose,view:roseView,
   // Older rooms already in recognition stored an acknowledgement prompt for every seat.
   canRespond: (m, seat) => recognitionSeats(m)?.includes(seat) ?? true,
 };

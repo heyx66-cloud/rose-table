@@ -7,7 +7,11 @@ export function randomIndex(range) {
 }
 
 export function newMatch(profile, seatCount) {
-  if (profile.create) return profile.create(seatCount);
+  if (profile.create) {
+    const match = profile.create(seatCount);
+    startActionClock(match, profile, Date.now());
+    return match;
+  }
   const deck = profile.deck.slice();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = randomIndex(i + 1);
@@ -42,6 +46,7 @@ export function applyMatchChoice(match, profile, seat, input, now = Date.now()) 
   if (next) {
     match.step = next;
     match.phase++;
+    startActionClock(match, profile, now);
   }
   return 'accepted';
 }
@@ -50,19 +55,42 @@ function promptForSeat(match, seat, profile) {
   return profile?.canRespond && !profile.canRespond(match, seat) ? null : match.step.prompts[seat];
 }
 
+export function pendingSeats(match, profile) {
+  return match.step.prompts.flatMap((_, seat) =>
+    match.replies[seat]?.phase !== match.phase && promptForSeat(match, seat, profile)?.choices.length ? [seat] : []);
+}
+
+function startActionClock(match, profile, now) {
+  if (!profile.actionTime || match.step.deadline || !pendingSeats(match, profile).length) return false;
+  match.step.deadline = now + profile.actionTime;
+  return true;
+}
+
+export function randomMatchChoice(match, profile, seat, now) {
+  const choices = promptForSeat(match, seat, profile).choices;
+  return applyMatchChoice(match, profile, seat, {
+    phase: match.phase, choice: choices[randomIndex(choices.length)].id,
+  }, now);
+}
+
 export function advanceMatchClock(match, profile, now) {
   const next = profile.tick?.(match, now);
-  if (!next) return false;
+  if (!next) return startActionClock(match, profile, now);
   match.step = next;
   match.phase++;
+  startActionClock(match, profile, now);
   return true;
 }
 
 export function matchView(match, seat, profile) {
   const prompt = promptForSeat(match, seat, profile);
   const handled = match.replies[seat]?.phase === match.phase;
+  const scoped = profile?.view?.(match, seat);
+  const timers = match.step.deadline ? (scoped?.board?.night
+    ? (prompt && !handled ? [seat] : []) : pendingSeats(match, profile)) : [];
   return {
-    ...profile?.view?.(match, seat),
+    ...scoped,
+    ...(timers.length > 0 && {deadline: match.step.deadline, timerSeats: timers.map(i => i + 1)}),
     // Labels and optional turn numbers are public. Prompts and notices are scoped to this seat.
     phase: match.phase,
     label: match.step.label,

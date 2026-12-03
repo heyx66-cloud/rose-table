@@ -1,7 +1,7 @@
 import {
-  crystalEffects, swapAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=swap10';
-import { createSoloTable } from './solo-table.mjs?v=swap10';
+  clearStarSpace, crystalEffects, nominationAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=table74';
+import { createSoloTable } from './solo-table.mjs?v=table74';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -73,6 +73,7 @@ function reset(saved) {
   $('lines').removeAttribute('data-points');
   const table = createSoloTable(count, (match, snapshot) => {
     game.match = match;
+    game.started ||= Boolean(snapshot.match.replies[0]);
     game.selected = null;
     try { sessionStorage.setItem(sessionKey, JSON.stringify({nickname, ...snapshot})); } catch { /* Storage is optional. */ }
     render();
@@ -135,12 +136,9 @@ function paintPlay(seat, slot, play, anonymous) {
 }
 
 function paintSeats() {
-  const { board, label, turn, prompt } = game.match;
-  const passingCoin = label === '传递奉献硬币' && Boolean(prompt);
-  const preview = passingCoin && game.selected ? Number(game.selected.split(':')[1]) + 1 : null;
+  const { board, turn, prompt } = game.match;
   const night = board.night || board.nightCue;
   $('arena').classList.toggle('night', Boolean(night));
-  $('arena').classList.toggle('passing-coin', passingCoin);
   const scene = document.querySelector('.game');
   scene.classList.toggle('night', Boolean(night));
   scene.dataset.nightView = night ? (board.eyes.length ? 'open' : 'closed') : '';
@@ -157,17 +155,14 @@ function paintSeats() {
     node.dataset.signaling = String(signaling);
     node.dataset.active = String(active && !night);
     node.dataset.selected = String(!night && (linked || board.peekTarget === number));
-    node.dataset.coin = String(number === (preview ?? board.coin));
-    node.dataset.coinPreview = String(number === preview);
+    node.dataset.coin = String(!night && number === board.coin);
     const status = seat.role ? (i === 0 ? '' : seat.role) : seat.forced && !board.plays[i] ? '必出' : '';
     node.querySelector('.seat-status').textContent = status;
     const button = node.querySelector('button');
-    const canSelect = prompt?.choices.some(({ id }) => id === `seat:${i}`);
-    button.disabled = !canSelect || game.pending;
-    if (canSelect && passingCoin) button.setAttribute('aria-pressed', String(number === preview));
-    else button.removeAttribute('aria-pressed');
+    paintSeatChoice(node, number, prompt?.choices, game.selected, game.pending);
+    paintSeatClock(node, game.match.timerSeats?.includes(number) ? game.match.deadline : null);
     button.setAttribute('aria-label', [`${number} 号席`, game.names[i], i === 0 && '我的席位', visible && '睁眼',
-      signaling && '示意', active && '行动中', linked && '已联结', played, status,
+      signaling && '示意', !night && number === board.coin && '持币', active && '行动中', linked && '已联结', played, status,
       `${seat.count} 张手牌`, seat.crystal ? '有水晶' : '已用水晶'].filter(Boolean).join('，'));
   });
   paintLinks();
@@ -176,6 +171,7 @@ function paintSeats() {
 function paintLinks() {
   const layer = $('lines');
   const arena = $('arena');
+  clearStarSpace(arena);
   const pair = game?.match?.board.linked;
   const points = pair?.length === 2 && arena.clientWidth && arena.clientHeight
     ? pair.flatMap(number => seatPoint(game.seats[number - 1], arena)) : [];
@@ -199,11 +195,10 @@ function paintLinks() {
 function pickSeat(index) {
   const choice = `seat:${index}`;
   if (game.pending || !isLegal(choice)) return;
-  if (game.match.label === '传递奉献硬币') {
-    game.selected = choice;
-    showNext('交给', choice, () => submit(choice));
-    paintSeats();
-  } else submit(choice);
+  const passing = game.match.label === '传递奉献硬币';
+  game.selected = choice;
+  showNext(passing ? '交给' : '确认指定', passing ? 'confirm-coin' : 'confirm-seat', () => submit(choice));
+  paintSeats();
 }
 
 function isLegal(choice) {
@@ -263,7 +258,7 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
-  const announcement = swapAnnouncement(board, game.names);
+  const announcement = nominationAnnouncement(board, game.names);
   const banner = $('swap-announcement');
   if (banner.textContent !== announcement) banner.textContent = announcement;
   banner.hidden = !announcement;
@@ -309,7 +304,8 @@ function render() {
     showNext(label === '替换盖牌' ? '换牌' : '出牌', 'confirm-play');
   } else if (choices.some(({ id }) => id.startsWith('seat:'))) {
     $('desc').textContent = prompt.text;
-    if (label === '传递奉献硬币') showNext('交给', 'confirm-coin');
+    const passing = label === '传递奉献硬币';
+    showNext(passing ? '交给' : '确认指定', passing ? 'confirm-coin' : 'confirm-seat');
   } else if (isLegal('draw')) {
     showFan(board.seats[board.peekTarget - 1].count);
   } else if (isLegal('return')) {

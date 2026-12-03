@@ -143,10 +143,13 @@ footer button { flex: 1 1 0; }
 .table-meta .round-label { font-size: clamp(1.02rem, 4.6vw, 1.35rem); line-height: 1.16; }
 .table-meta .crystal-rack { --crystal-gap: 3px; --crystal-width: inherit; }
 .night-ritual .table-meta { visibility: hidden; }
+.table-stage:not(.night-ritual) { --star-space: 28px; }
+.table-stage .table-meta { margin-bottom: var(--star-space, 0px); }
+.game.night .hand-dock .viewer-slot { padding-block-start: 0; }
 .night-ritual .table-meta :is([data-moon-phase="prepare"], [data-moon-phase="night"]) { visibility: visible; }
 #arena {
   container-type: size;
-  height: clamp(205px, calc(100svh - 267px - var(--table-meta-height)), 515px);
+  height: clamp(205px, calc(100svh - 267px - var(--table-meta-height) - var(--star-space, 0px)), 515px);
   --table-portrait-width: clamp(calc(46px - 3px * var(--extra-seats)), calc(18cqw - 4px * var(--extra-seats)), calc(90px - 6px * var(--extra-seats)));
   --table-seat-width: max(36px, calc(var(--table-portrait-width) + 4px));
   --table-play-width: clamp(calc(30px - .5px * var(--extra-seats)), calc(12cqw - 1.8px * var(--extra-seats)), calc(59px - 3px * var(--extra-seats)));
@@ -243,7 +246,7 @@ footer button { flex: 1 1 0; }
   .table-stage { --crystal-width: clamp(21px, 7svh, 32px); --table-meta-height: calc(27px + var(--crystal-width) / .78); }
   .table-meta .round-label { font-size: 1rem; }
   #arena {
-    height: clamp(200px, calc(100svh - 51px - var(--table-meta-height)), 475px);
+    height: clamp(190px, calc(100svh - 51px - var(--table-meta-height) - var(--star-space, 0px)), 475px);
     --table-portrait-width: clamp(calc(47px - 3px * var(--extra-seats)), calc(16svh - 3.9px * var(--extra-seats)), 75px);
     --table-play-width: clamp(calc(30px - .5px * var(--extra-seats)), calc(10svh - 1px * var(--extra-seats)), 52px);
   }

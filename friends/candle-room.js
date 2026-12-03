@@ -1,6 +1,6 @@
 import {
-  arrangeSeat, crystalEffects, swapAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=swap10';
+  arrangeSeat, clearStarSpace, crystalEffects, nominationAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=table74';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -22,6 +22,7 @@ let joinMode = Boolean(roomCode);
 let connected = false;
 let leaving = false;
 let polling = false;
+let clockOffset = 0;
 let actionPending = false;
 let actionFailure;
 let timer;
@@ -42,7 +43,10 @@ nicknameInput.value = displayName(readKey(nicknameKey) ?? '');
 nicknameInput.addEventListener('input', () => { nicknameEdited = true; });
 installLocalArt();
 document.querySelector('.brand a').href = roomURL();
-new ResizeObserver(() => paintChain(view?.match?.board?.linked)).observe(element('table-stage'));
+new ResizeObserver(() => {
+  paintChain(view?.match?.board?.linked);
+  clearStarSpace(element('table-stage'));
+}).observe(element('table-stage'));
 element('roster').addEventListener('transitionend', event => {
   if (event.propertyName === 'top' || event.propertyName === 'left') paintChain(view?.match?.board?.linked);
 });
@@ -101,6 +105,8 @@ async function request(path, bearer, payload = {}) {
       if (controller.signal.aborted) throw error;
       return null;
     });
+    const serverTime = Number(response.headers.get('X-Rose-Time'));
+    if (serverTime) clockOffset = serverTime - Date.now();
   } catch {
     throw new Error(controller.signal.aborted ? '连接超时，请再试一次' : '连接中断，请再试一次');
   } finally {
@@ -190,7 +196,7 @@ function paintRoom() {
   setMessage('player-status', aborted ? '' : board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
-  setMessage('swap-announcement', swapAnnouncement(board, view.seats.map(seat => seat.nickname)));
+  setMessage('swap-announcement', nominationAnnouncement(board, view.seats.map(seat => seat.nickname)));
   setMessage('live-round', board ? `第 ${board.round} 轮` : '');
   setMessage('night-indicator', nightStatus(board));
   element('night-indicator').classList.toggle('is-cue', Boolean(board?.nightCue));
@@ -206,9 +212,6 @@ function paintRoom() {
   start.disabled = !view.canStart || actionPending || !connected;
   element('room').classList.toggle('has-match', Boolean(view.match));
   paintMatch();
-  const coinSelection = selectingCoin();
-  const previewCoin = coinSelection && selectedSeat ? Number(selectedSeat.split(':')[1]) + 1 : null;
-  element('table-stage').classList.toggle('passing-coin', coinSelection);
   const connection = element('connection');
   const status = connected ? '联机中' : '正在重连';
   setMessage('game-connection', connected ? '' : status);
@@ -228,7 +231,7 @@ function paintRoom() {
       row.querySelector('button').addEventListener('click', () => {
         const choice = view.match?.prompt?.choices.find(item => item.id === `seat:${seat.number - 1}`);
         if (!choice) return;
-        if (selectingCoin()) {
+        if (view.match.board) {
           selectedSeat = choice.id;
           paintRoom();
         } else takeChoice(choice);
@@ -242,17 +245,14 @@ function paintRoom() {
     row.dataset.online = String(seat.online);
     const isAwake = Boolean(board?.night && board.eyes.includes(seat.number));
     const isSignaling = Boolean(board?.night && board.signals?.includes(seat.number));
-    const canSelect = Boolean(view.match?.prompt?.choices.some(choice => choice.id === `seat:${seat.number - 1}`));
     const seatButton = row.querySelector('.seat-medallion');
-    seatButton.disabled = !canSelect || !connected || actionPending;
+    paintSeatChoice(row, seat.number, view.match?.prompt?.choices, selectedSeat, !connected || actionPending);
+    paintSeatClock(row, view.match?.timerSeats?.includes(seat.number) ? view.match.deadline - clockOffset : null);
     const nickname = displayName(seat.nickname) || `${seat.number} 号`;
     seatButton.setAttribute('aria-label', `选择 ${seat.number} 号 · ${nickname}`);
-    if (canSelect && coinSelection) seatButton.setAttribute('aria-pressed', String(seat.number === previewCoin));
-    else seatButton.removeAttribute('aria-pressed');
     row.dataset.nightVisible = String(isAwake);
     row.dataset.signaling = String(isSignaling);
-    row.dataset.coin = String(seat.number === (previewCoin ?? board?.coin));
-    row.dataset.coinPreview = String(seat.number === previewCoin);
+    row.dataset.coin = String(seat.number === board?.coin);
     row.dataset.linked = String(board?.linked.includes(seat.number) || false);
     // Phase-free seating: changing the viewer rotates the occupied seats without reordering them.
     const offset = (seat.number - own.number + count) % count;
@@ -275,11 +275,12 @@ function paintRoom() {
     const play = paintSeatPlay(row, board?.seatPlays?.[seat.number - 1]);
     let matchStatus = publicSeat?.forced && !board.plays[seat.number - 1] ? '必出' : '';
     if (board?.winner && publicSeat?.role) matchStatus = publicSeat.role;
-    const status = !seat.online ? '暂时离线' : running ? matchStatus : waitingStatus;
+    const status = !seat.online ? (board && !board.winner ? '托管中' : '暂时离线') : running ? matchStatus : waitingStatus;
     row.querySelector('.seat-status').textContent = [status, !board && offset === 0 && '我'].filter(Boolean).join(' · ');
-    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', status].filter(Boolean).join('，'));
+    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', seat.number === board?.coin && '持币', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', status].filter(Boolean).join('，'));
   }
   paintChain(board?.linked);
+  clearStarSpace(element('table-stage'));
 }
 
 function paintChain(linked) {
@@ -488,12 +489,12 @@ function paintMatch() {
       });
       choices.push(confirm);
     }
-    if (selectingCoin()) {
+    if (match?.board && hasSeatChoice) {
       const confirm = document.createElement('button');
       confirm.type = 'button';
       confirm.className = 'button primary';
-      confirm.dataset.choice = 'confirm-coin';
-      confirm.textContent = '交给';
+      confirm.dataset.choice = selectingCoin() ? 'confirm-coin' : 'confirm-seat';
+      confirm.textContent = selectingCoin() ? '交给' : '确认指定';
       confirm.addEventListener('click', () => {
         if (selectedSeat) takeChoice({id: selectedSeat});
       });
@@ -503,7 +504,7 @@ function paintMatch() {
   }
   for (const choice of element('match-choices').children) {
     choice.disabled = actionPending || !connected || choice.dataset.choice === 'confirm-play' && !selectedPlay ||
-      choice.dataset.choice === 'confirm-coin' && !selectedSeat;
+      ['confirm-coin', 'confirm-seat'].includes(choice.dataset.choice) && !selectedSeat;
   }
   for (const card of element('match-hand').querySelectorAll('button')) {
     card.disabled = actionPending || !connected;

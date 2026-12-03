@@ -31,16 +31,82 @@ export function displayName(name) {
   return name.replaceAll('_', '').trim();
 }
 
-export function swapAnnouncement(board, names) {
-  if (!board?.swapTarget) return '';
+export function nominationAnnouncement(board, names) {
+  const target = board?.forcedTarget || board?.swapTarget;
+  if (!target) return '';
   const labels = names.map((name, i) => displayName(name) || `${i + 1} 号`);
   const name = seat => {
     const label = labels[seat - 1];
     return labels.indexOf(label) !== labels.lastIndexOf(label) || label === '自己'
       ? `${label}（${seat}号）` : label;
   };
-  const target = board.swapTarget === board.coin ? '自己' : name(board.swapTarget);
-  return `${name(board.coin)}指定${target}换牌`;
+  const self = target === board.coin;
+  if (board.forcedTarget) return `${name(board.coin)}指定${name(target)}${self ? '（自己）' : ''}本轮必须出牌`;
+  return `${name(board.coin)}指定${self ? '自己' : name(target)}换牌`;
+}
+
+export function paintSeatChoice(row, number, choices, selected, locked) {
+  const choosing = choices?.some(choice => choice.id.startsWith('seat:'));
+  const id = 'seat:' + (number - 1);
+  const eligible = choosing && choices.some(choice => choice.id === id);
+  const button = row.querySelector('.seat-medallion');
+  button.disabled = !eligible || locked;
+  if (eligible) button.setAttribute('aria-pressed', String(selected === id));
+  else button.removeAttribute('aria-pressed');
+  if (choosing) row.dataset.target = eligible ? selected === id ? 'selected' : 'eligible' : 'unavailable';
+  else delete row.dataset.target;
+}
+
+const seatClocks = new Map();
+const clearedLabels = new WeakMap();
+export function clearStarSpace(table) {
+  for (const label of clearedLabels.get(table) || []) label.style.removeProperty('--star-offset');
+  const shifted = [];
+  clearedLabels.set(table, shifted);
+  const holder = table.querySelector('.seat[data-coin="true"]');
+  if (!holder) return;
+  const star = holder.querySelector('.seat-coin').getBoundingClientRect();
+  if (!star.width) return;
+  const center = table.getBoundingClientRect().left + table.clientWidth / 2;
+  for (const label of table.querySelectorAll('.seat-name,.seat-status,.seat-decision,.seat-clock')) {
+    if (holder.contains(label)) continue;
+    const rect = label.getBoundingClientRect();
+    if (rect.width && rect.bottom > star.top - 2 && rect.top < star.bottom + 2 &&
+        rect.right > star.left - 2 && rect.left < star.right + 2) {
+      const offset = star.left < center ? star.right + 3 - rect.left : star.left - 3 - rect.right;
+      label.style.setProperty('--star-offset', offset + 'px');
+      shifted.push(label);
+    }
+  }
+}
+let clockInterval;
+function refreshClocks() {
+  for (const [clock, end] of seatClocks) {
+    if (!clock.isConnected) { seatClocks.delete(clock); continue; }
+    const seconds = Math.min(100, Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    const text = String(seconds);
+    if (clock.textContent !== text) {
+      clock.textContent = text;
+      clock.setAttribute('aria-label', '剩余 ' + text + ' 秒');
+    }
+  }
+  if (!seatClocks.size) { clearInterval(clockInterval); clockInterval = undefined; }
+}
+export function paintSeatClock(row, end) {
+  let clock = row.querySelector('.seat-clock');
+  if (!end) {
+    if (clock) { seatClocks.delete(clock); clock.remove(); }
+    return;
+  }
+  if (!clock) {
+    clock = document.createElement('span');
+    clock.className = 'seat-clock';
+    clock.setAttribute('role', 'timer');
+    row.querySelector('.seat-medallion').after(clock);
+  }
+  seatClocks.set(clock, end);
+  refreshClocks();
+  if (!clockInterval) clockInterval = setInterval(refreshClocks, 250);
 }
 
 export function nightStatus(board) {
@@ -172,6 +238,7 @@ export function paintBudSlots(node, board) {
   if (!board) { delete node.dataset.stamp; node.replaceChildren(); return; }
   node.dataset.stamp = stamp;
   node.replaceChildren(...[
+    ['白蔷薇', Number(board.roseSafe), 1, 'rose'],
     ['献祭', board.saved, board.saveGoal, 'ivory'],
     ['死亡', board.killed, board.killGoal, 'wine'],
   ].map(([label, count, goal, tone]) => {
@@ -186,6 +253,17 @@ export function paintBudSlots(node, board) {
     for (let index = 0; index < goal; index++) {
       const slot = document.createElement('i');
       slot.classList.toggle('filled', index < count);
+      if (tone === 'rose') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        for (let petal = 0; petal < 5; petal++) {
+          const cut = document.createElementNS(svg.namespaceURI, 'path');
+          cut.setAttribute('d', 'M12 13 7 8 7.5 3.8 11.8 1.5 16.5 4 17 8Z M12 13 12 5 8 4');
+          cut.setAttribute('transform', `rotate(${petal * 72} 12 12)`);
+          svg.append(cut);
+        }
+        slot.append(svg);
+      }
       track.append(slot);
     }
     const counter = document.createElement('strong');
@@ -193,14 +271,6 @@ export function paintBudSlots(node, board) {
     row.append(text, track, counter);
     return row;
   }));
-  if (board.roseSafe) {
-    const rose = document.createElement('span');
-    rose.className = 'rose-safe';
-    rose.setAttribute('aria-label', '蔷薇已入圣域');
-    rose.title = '蔷薇已入圣域';
-    rose.textContent = '✿';
-    node.append(rose);
-  }
 }
 
 export function privateCardFragment() {
