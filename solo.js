@@ -1,8 +1,8 @@
-import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=identity1';
+import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=ratings1';
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=identity1&ink=1';
-import { createSoloTable } from './solo-table.mjs?v=identity1';
+import { createSoloTable } from './solo-table.mjs?v=ratings1';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -33,7 +33,12 @@ const updateIdentity = createOpeningIdentity(decorateCard, () => {
 window.addEventListener('storage', event => {
   if (event.newValue && event.key === receiptPrefix + game?.resultId && openingIdentity(game?.match)) submit('ready');
 });
-const updateResult = createSeatResult('sessionStorage');
+const updateResult = createSeatResult('sessionStorage', (rating, id) => {
+  if (game?.resultId === id) game.table.rate(rating);
+});
+function showResult(reopen = false) {
+  updateResult(game?.match?.board, 'solo', game?.resultId, game?.names, 1, reopen);
+}
 let game;
 let nickname = '';
 try {
@@ -77,7 +82,8 @@ function reset(saved) {
     game.selected = null;
     try { sessionStorage.setItem(sessionKey, JSON.stringify({nickname, resultId, ...snapshot})); } catch { /* Storage is optional. */ }
     render();
-    updateResult(match.board, 'solo', resultId);
+    $('show-result').hidden = !match.board.winner;
+    showResult();
   }, saved);
   game = { names, table, resultId, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
     seats: names.map((_, i) => makeSeat(i, count)),
@@ -453,8 +459,9 @@ $('nickname-form').addEventListener('submit', event => {
 
 const fragment = privateCardFragment();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && game?.match) updateResult(game.match.board, 'solo', game.resultId);
+  if (!document.hidden && game?.match) showResult();
 });
+$('show-result').addEventListener('click', () => showResult(true));
 const home = document.querySelector('.top h1 a');
 if (fragment) home.href = './' + fragment;
 home.addEventListener('click', event => {

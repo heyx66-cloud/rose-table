@@ -1,5 +1,6 @@
 import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=perspective1';
 import { roseProfile } from './rules/rose.mjs?v=identity1';
+import { resultRatings, setResultRating } from './rules/result-ratings.mjs';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -94,6 +95,7 @@ export function createSoloTable(count, onChange, saved) {
       match.notices[match.coin] = null;
     }
     const own = view();
+    if (own.board.winner) own.board.ratings = resultRatings(match, 1);
     onChange(own, snapshot());
     if (stopped) return;
     if (match.step.awaitPaint) {
@@ -118,6 +120,9 @@ export function createSoloTable(count, onChange, saved) {
 
   return {
     start: progress,
+    rate(rating) {
+      if (!stopped && setResultRating(match, 1, rating) === 'accepted') progress();
+    },
     act(phase, choice) {
       if (!stopped && phase === match.phase && match.step.deadline <= Date.now()) {
         clearTimeout(timer);

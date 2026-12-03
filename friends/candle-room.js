@@ -1,11 +1,24 @@
-import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=identity1';
+import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=ratings1';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
 } from './table-art/first-person.js?v=identity1&ink=1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
-const updateResult = createSeatResult('localStorage');
+const updateResult = createSeatResult('localStorage', async (rating, game) => {
+  try {
+    accept(await request(`/${roomCode}/rate`, token, {...rating, game}));
+  } catch (error) {
+    schedulePoll(0);
+    throw error;
+  }
+});
+
+function showResult(reopen = false) {
+  const board = view?.match?.board;
+  updateResult(board, roomCode + '.' + view.self.number, view.game ?? 1,
+    board?.winner ? view.seats.map(seat => seat.nickname) : null, view.self.number, reopen);
+}
 const updateIdentity = createOpeningIdentity(decorateCard, () => takeChoice({id: 'ready'}));
 const seatKey = code => `br.room.v1.${code}`;
 const leaveKey = code => `br.room.v1.leaving.${code}`;
@@ -223,6 +236,7 @@ function paintRoom() {
     element('match-prompt').before(element('match-notice'));
   }
   const board = view.match?.board;
+  element('show-result').hidden = !board?.winner;
   paintTransfer(element('coin-transfer'), board);
   const rematch = element('rematch-button');
   if (rematch) {
@@ -622,7 +636,7 @@ function accept(next) {
       schedulePoll(0);
     }));
   }
-  updateResult(next.match?.aborted ? null : next.match?.board, roomCode + '.' + next.self.number, next.game ?? 1);
+  showResult();
   paintActionFailure();
 }
 
@@ -829,6 +843,7 @@ element('ready-button').addEventListener('click', () => {
   submitRoom('ready', { ready: !view.seats[view.self.number - 1].ready, revision: view.self.readyRevision });
 });
 
+element('show-result').addEventListener('click', () => showResult(true));
 element('rematch-button')?.addEventListener('click', () => {
   if (view?.canRematch) submitRoom('rematch', {});
 });

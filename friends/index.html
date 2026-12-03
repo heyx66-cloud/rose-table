@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="./table-art/candlelight.css">
   <link rel="stylesheet" href="./candle-room.css?v=perspective1">
   <link rel="stylesheet" href="./table-art/first-person.css?v=switch5&amp;ink=1">
-  <link rel="stylesheet" href="./table-art/seat-result.css?v=identity1">
-  <script type="module" src="./candle-room.js?v=identity1&amp;ink=1"></script>
+  <link rel="stylesheet" href="./table-art/seat-result.css?v=ratings1">
+  <script type="module" src="./candle-room.js?v=ratings1&amp;ink=1"></script>
   <script type="module" src="./table-art/music.js?v=switch5"></script>
 </head>
 <body>
@@ -100,6 +100,7 @@
             <p id="match-notice" class="match-notice" role="status" hidden></p>
             <p id="match-prompt" class="match-prompt" hidden></p>
             <div id="match-choices" class="match-choices"></div>
+            <button class="button" id="show-result" type="button" hidden>查看结算</button>
             <button class="button primary" id="rematch-button" type="button" hidden>下一局</button>
             <details id="match-history" hidden><summary>牌局记录</summary><ul class="seat-inventory"></ul><ol></ol></details>
           </section>

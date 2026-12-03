@@ -102,6 +102,8 @@ function makeDialog() {
       <div class="result-emblem" aria-hidden="true"><i></i></div>
       <h2 id="seat-result-title" lang="en"></h2>
       <p id="seat-result-team"></p>
+      <ol class="result-roster" aria-label="本局席位评价"></ol>
+      <div class="rating-error" role="status"></div>
       <form method="dialog"><button autofocus>返回牌桌</button></form>
     </div>`;
   document.body.append(dialog);
@@ -109,26 +111,90 @@ function makeDialog() {
 }
 
 // One record per room and seat, overwritten by each subsequent game.
-export function createSeatResult(storageName) {
+export function createSeatResult(storageName, rate) {
   let dialog;
   let lastScope;
   let lastGame;
+  let context;
+  let rows;
 
-  return function update(board, scope, game) {
+  function makeRows() {
+    const list = dialog.querySelector('.result-roster');
+    list.replaceChildren();
+    dialog.querySelector('.rating-error').textContent = '';
+    rows = context.board.seats.map((seat, i) => {
+      const number = i + 1;
+      const row = document.createElement('li');
+      const name = context.names[i];
+      row.innerHTML = '<span class="result-seat"></span><span class="result-person"><strong></strong><small></small></span>';
+      row.querySelector('.result-seat').textContent = String(number).padStart(2, '0');
+      row.querySelector('strong').textContent = name;
+      row.querySelector('small').textContent = seat.role;
+      for (const [choice, icon] of [['rose', '🌹'], ['poop', '💩']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.rating = choice;
+        button.innerHTML = '<span aria-hidden="true">' + icon + '</span><b>0</b>';
+        button.addEventListener('click', async () => {
+          const {board, scope, game} = context;
+          const own = board.ratings?.[i];
+          if (!own || context.self === number || row.dataset.pending) return;
+          row.dataset.pending = 'true';
+          paintRows();
+          const error = dialog.querySelector('.rating-error');
+          error.textContent = '';
+          try {
+            await rate({target:number, choice:own.mine === choice ? null : choice, version:own.version}, game);
+          } catch (failure) {
+            if (context?.scope === scope && context.game === game) error.textContent = failure.message || '评价未保存，请重试';
+          } finally {
+            delete row.dataset.pending;
+            if (context?.scope === scope && context.game === game) paintRows();
+          }
+        });
+        row.append(button);
+      }
+      list.append(row);
+      return row;
+    });
+    list.scrollTop = 0;
+  }
+
+  function paintRows() {
+    rows.forEach((row, i) => {
+      const rating = context.board.ratings?.[i];
+      for (const button of row.querySelectorAll('button')) {
+        const choice = button.dataset.rating;
+        const count = String(rating?.[choice] ?? 0);
+        const number = button.lastElementChild;
+        if (number.textContent !== count) number.textContent = count;
+        button.disabled = context.self === i + 1 || !rating || Boolean(row.dataset.pending);
+        button.setAttribute('aria-pressed', String(rating?.mine === choice));
+        button.setAttribute('aria-label', (i + 1) + '号 ' + context.names[i] + (choice === 'rose' ? ' 玫瑰 ' : ' 便便 ') + count);
+      }
+    });
+  }
+
+  return function update(board, scope, game, names, self, reopen = false) {
     const team = factions.get(board?.role);
     const winner = board?.winner;
     if (!team || !['血刃', '白蔷薇'].includes(winner) || !scope || !game) {
       if (dialog?.open) dialog.close();
+      context = undefined;
       return;
     }
-    if (scope === lastScope && game === lastGame) return;
+    context = {board, scope, game, names, self};
+    if (scope === lastScope && game === lastGame && !reopen) {
+      if (dialog?.open) paintRows();
+      return;
+    }
     if (dialog?.open) dialog.close();
     // A background tab must not claim the shared receipt before the visible seat sees it.
     if (document.hidden) return;
     lastScope = scope;
     lastGame = game;
     const key = 'rose-table.result.v1.' + scope;
-    try { if (window[storageName].getItem(key) === String(game)) return; } catch { /* In-memory fallback. */ }
+    try { if (!reopen && window[storageName].getItem(key) === String(game)) return; } catch { /* In-memory fallback. */ }
 
     const won = team === winner;
     dialog ??= makeDialog();
@@ -136,6 +202,8 @@ export function createSeatResult(storageName) {
     dialog.dataset.outcome = won ? 'win' : 'lose';
     dialog.querySelector('h2').textContent = won ? 'YOU WIN' : 'YOU LOSE';
     dialog.querySelector('p').textContent = team + '方' + (won ? '胜利' : '失败');
+    makeRows();
+    paintRows();
     const field = dialog.querySelector('.result-field');
     field.replaceChildren();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) scatter(field, won);
