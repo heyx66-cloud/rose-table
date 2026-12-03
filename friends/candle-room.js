@@ -1,7 +1,7 @@
 import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=identity1';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=identity1';
+} from './table-art/first-person.js?v=identity1&ink=1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;

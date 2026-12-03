@@ -453,6 +453,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 #swap-announcement [aria-hidden="true"], #swap-announcement [aria-hidden="true"] > * { color: inherit; }
 #swap-announcement [aria-hidden="true"] > .event-player { color: #662620; font-family: inherit; font-weight: 750; }
 #swap-announcement [aria-hidden="true"] > .event-target { color: #064846; }
+#swap-announcement [aria-hidden="true"] > .inspected-face { color: #701b32; font-weight: 800; white-space: nowrap; }
 .table-hud .coin-transfer .coin-sender { color: #ffb0a2; }
 .table-hud .coin-transfer .coin-holder { color: #80e2dc; }
 .table-hud .coin-transfer strong { font-weight: 800; }

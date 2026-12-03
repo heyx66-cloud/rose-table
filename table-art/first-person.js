@@ -174,7 +174,7 @@ function announcementParts(match, me, names) {
   if (b.inspection) {
     if (b.inspection !== 'selected') {
       if (me === actor) return ['你偷看了' + b.inspectedSeat + '号的' + b.inspectedFace + '牌。'];
-      if (b.myHandInspected) return [actor + '号偷看了你的' + b.inspectedFace + '牌。'];
+      if (b.myHandInspected) return [actor + '号偷看了你的', {card: '【' + b.inspectedFace + '】'}, '。'];
       return [actor + '号偷看了一张' + b.inspectedSeat + '号的手牌。'];
     }
     if (actor === me) return [...from, ' 正在抽看 ', b.peekTarget, ' 的手牌，请抽一张。'];
@@ -216,7 +216,8 @@ function announcementParts(match, me, names) {
 const announcements = new WeakMap();
 export function paintAnnouncement(node, match, names, me, gameKey) {
   const parts = announcementParts(match, me, names);
-  const text = parts.map(part => typeof part === 'number' ? seatName(part, names) : part).join('');
+  const labels = parts.map(part => typeof part === 'number' ? seatName(part, names) : part.card ?? part);
+  const text = labels.join('');
   const key = JSON.stringify([gameKey, match?.board?.round, text]);
   const prior = announcements.get(node);
   if (prior?.key === key) {
@@ -246,10 +247,11 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
   const visual = document.createElement('span');
   visual.setAttribute('aria-hidden', 'true');
   node.append(accessible, visual);
-  const chunks = parts.map(part => {
-    const element = typeof part === 'number' ? playerName(part, names) : document.createElement('span');
+  const chunks = parts.map((part, index) => {
+    const element = typeof part === 'number' ? playerName(part, names) : document.createElement(part.card ? 'strong' : 'span');
+    if (part.card) element.className = 'inspected-face';
     if (typeof part === 'number' && part !== match.board.coin) element.classList.add('event-target');
-    const letters = Array.from(typeof part === 'number' ? element.textContent : part);
+    const letters = Array.from(labels[index]);
     const ink = document.createTextNode('');
     element.replaceChildren(ink);
     visual.append(element);
