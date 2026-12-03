@@ -97,10 +97,22 @@ function giftText(gift, names) {
 export function paintTransfer(node, board) {
   if (!node) return;
   const effect = crystalEffects[board?.spell - 1];
-  const text = board?.coinFrom && effect
-    ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家\n技能为：${effect}` : '';
-  if (node.textContent !== text) node.textContent = text;
-  node.hidden = !text;
+  const visible = Boolean(effect && (board.openingCoin || board.coinFrom));
+  const stamp = visible ? [board.coinFrom || 0, board.coin, board.spell].join('/') : '';
+  if (node.dataset.transfer === stamp) return;
+  node.dataset.transfer = stamp;
+  node.hidden = !visible;
+  node.replaceChildren();
+  if (!visible) return;
+  const seat = (number, role) => {
+    const mark = document.createElement('strong');
+    mark.className = 'coin-' + role;
+    mark.textContent = number + '号';
+    return mark;
+  };
+  if (board.openingCoin) node.append(seat(board.coin, 'holder'), '首轮持有金币');
+  else node.append(seat(board.coinFrom, 'sender'), '玩家把硬币传给', seat(board.coin, 'holder'), '玩家');
+  node.append('\n技能为：' + effect);
 }
 
 function announcementParts(match, me, names) {
@@ -193,6 +205,7 @@ export function paintAnnouncement(node, match, names, me) {
   node.append(accessible, visual);
   const chunks = parts.map(part => {
     const element = typeof part === 'number' ? playerName(part, names) : document.createElement('span');
+    if (typeof part === 'number' && part !== match.board.coin) element.classList.add('event-target');
     const letters = Array.from(typeof part === 'number' ? element.textContent : part);
     const ink = document.createTextNode('');
     element.replaceChildren(ink);

@@ -1,6 +1,6 @@
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=inkperf1';
+} from './table-art/first-person.js?v=openingcue1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -606,7 +606,7 @@ function showRoom(next) {
 }
 
 function schedulePoll(milliseconds = document.hidden ? 12_000
-  : (view?.match?.board?.nightCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
+  : (view?.match?.board?.night || view?.match?.board?.nightCue || view?.match?.board?.openingCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
   clearTimeout(timer);
   timer = setTimeout(poll, milliseconds);
 }

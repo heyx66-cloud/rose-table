@@ -409,7 +409,11 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   color: #322419; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere;
 }
 #swap-announcement [aria-hidden="true"], #swap-announcement [aria-hidden="true"] > * { color: inherit; }
-#swap-announcement .event-player { font-family: inherit; font-weight: 750; }
+#swap-announcement [aria-hidden="true"] > .event-player { color: #662620; font-family: inherit; font-weight: 750; }
+#swap-announcement [aria-hidden="true"] > .event-target { color: #064846; }
+.table-hud .coin-transfer .coin-sender { color: #ffb0a2; }
+.table-hud .coin-transfer .coin-holder { color: #80e2dc; }
+.table-hud .coin-transfer strong { font-weight: 800; }
 .announcement-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .event-player {
@@ -444,7 +448,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 :is(.table-meta, .round-rack) > .table-progress {
   grid-area: auto; grid-column: 1 / -1; justify-self: stretch;
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "rose wine" "ivory blade";
+  grid-template-areas: "rose blade" "ivory wine";
   gap: 3px 10px; padding: 4px 6px; margin-inline: auto; width: min(100%, 400px);
   background: linear-gradient(90deg, transparent, #251b15d9 15% 85%, transparent);
   border-block: 1px solid #9e80543b;
@@ -461,8 +465,8 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 .round-participants { display: block; color: #f2d6a5; }
 .bud-row[data-tone="blade"] .bud-track { grid-auto-columns: minmax(0,14px); }
 :is(.table-meta,.round-rack) .bud-row[data-tone="blade"] i { width: 100%; height: 12px; border: 0; background: transparent; rotate: none; }
-.bud-row[data-tone="blade"] svg { display: block; width: 100%; height: 100%; fill: #211913; stroke: #bb9c79; stroke-width: 1.5; }
-.bud-row[data-tone="blade"] .filled svg { fill: #ffdab1; stroke: #f7d3a3; filter: drop-shadow(0 0 2px #e6b28b); }
+.bud-row[data-tone="blade"] svg { display: block; width: 100%; height: 100%; fill: none; stroke: #ff948c; stroke-width: 1.5; }
+.bud-row[data-tone="blade"] .filled svg { fill: #ff625c; stroke: #ffb0a3; filter: drop-shadow(0 0 2px #db3b35); }
 :is(.table-meta,.round-rack) .bud-track { justify-content: center; align-items: center; min-width: 0; height: 13px; --bud-width: 6px; gap: 2px; }
 :is(.table-meta,.round-rack) .bud-track i { height: 7px; }
 .bud-row[data-tone="rose"] .bud-track { grid-auto-columns: 13px; }
