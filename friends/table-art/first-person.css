@@ -492,6 +492,9 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   border: 1px solid #ac8a5c; background: #302319; font: 19px/1 Georgia, serif;
 }
 #table-music[data-playing="external"] span { border-color: #eecb86; }
+@media (max-width: 360px) and (max-height: 700px), (orientation: landscape) and (max-height: 540px) {
+  .has-room .desk > .official-music-player { order: 1; }
+}
 .official-music-player {
   display: block; grid-column: 1 / -1; width: min(100%, 330px); height: 86px;
   margin: 0 0 0 auto; border: 0;

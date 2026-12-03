@@ -210,6 +210,9 @@
 .seat-nickname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .first-person .seat-name { width: max-content; max-width: clamp(60px, 17.8vw, 82px); padding-inline: 0; }
 .first-person .seat-count { font-size: .85em; font-variant-numeric: tabular-nums; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .game .table-stage:has(#arena[data-ended='true']) { --star-space: 9px; }
+}
 @media (orientation: portrait) and (max-height: 620px) {
   .game:has(#next[data-choice='ready']) #arena { height: clamp(207px, calc(100svh - 353px), 225px); }
   .game:has(#next[data-choice='ready']) .table-stage { --star-space: 12px; }
@@ -422,6 +425,12 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   border: 1px solid #ac8a5c; background: #302319; font: 19px/1 Georgia, serif;
 }
 #table-music[data-playing="external"] span { border-color: #eecb86; }
+@media (orientation: portrait) and (max-width: 360px) and (max-height: 700px) {
+  .game:has(> .official-music-player) { display: flex; flex-direction: column; }
+}
+@media (max-width: 360px) and (max-height: 700px), (orientation: landscape) and (max-height: 540px) {
+  .game > .official-music-player { order: 1; }
+}
 .official-music-player {
   display: block; grid-column: 1 / -1; width: min(100%, 330px); height: 86px;
   margin: 0 0 0 auto; border: 0;
