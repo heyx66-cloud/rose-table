@@ -1,9 +1,11 @@
+import { createSeatResult } from './table-art/seat-result.js?v=1';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
 } from './table-art/first-person.js?v=roundcoin2';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
+const updateResult = createSeatResult('localStorage');
 const seatKey = code => `br.room.v1.${code}`;
 const leaveKey = code => `br.room.v1.leaving.${code}`;
 const lastRoomKey = 'br.room.v1.last';
@@ -161,6 +163,7 @@ async function recoverLastNickname() {
 }
 
 function showEntry(message = '') {
+  updateResult();
   element('loading').hidden = true;
   element('room').hidden = true;
   element('entrance').hidden = false;
@@ -609,6 +612,7 @@ function accept(next) {
       schedulePoll(0);
     }));
   }
+  updateResult(next.match?.aborted ? null : next.match?.board, roomCode + '.' + next.self.number, next.game ?? 1);
   paintActionFailure();
 }
 

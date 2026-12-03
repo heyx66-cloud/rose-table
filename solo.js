@@ -1,3 +1,4 @@
+import { createSeatResult } from './table-art/seat-result.js?v=1';
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=roundcoin2';
@@ -13,6 +14,7 @@ const normalizeName = value => displayName(value).normalize('NFC');
 const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
 const nameDialog = $('nickname-dialog');
 const nameInput = $('solo-nickname');
+const updateResult = createSeatResult('sessionStorage');
 let game;
 let nickname = '';
 try {
@@ -47,14 +49,16 @@ function reset(saved) {
   $('spell-guide').hidden = true;
   $('crystal').setAttribute('aria-expanded', 'false');
   $('lines').removeAttribute('data-points');
+  const resultId = saved?.resultId || crypto.randomUUID();
   const table = createSoloTable(count, (match, snapshot) => {
     game.match = match;
     game.started ||= Boolean(snapshot.match.replies[0]);
     game.selected = null;
-    try { sessionStorage.setItem(sessionKey, JSON.stringify({nickname, ...snapshot})); } catch { /* Storage is optional. */ }
+    try { sessionStorage.setItem(sessionKey, JSON.stringify({nickname, resultId, ...snapshot})); } catch { /* Storage is optional. */ }
     render();
+    updateResult(match.board, 'solo', resultId);
   }, saved);
-  game = { names, table, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
+  game = { names, table, resultId, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
     seats: names.map((_, i) => makeSeat(i, count)),
     playSlots: names.map((_, i) => makePlaySlot(i)) };
   table.start();
@@ -421,6 +425,9 @@ $('nickname-form').addEventListener('submit', event => {
 });
 
 const fragment = privateCardFragment();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && game?.match) updateResult(game.match.board, 'solo', game.resultId);
+});
 const home = document.querySelector('.top h1 a');
 if (fragment) home.href = './' + fragment;
 home.addEventListener('click', event => {
