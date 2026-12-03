@@ -64,19 +64,46 @@ export function skillPrompt(match, names) {
   }
 }
 
-export function paintNomination(node, board, names) {
+function playerName(seat, names) {
+  const node = document.createElement('strong');
+  node.className = 'event-player';
+  node.textContent = seatName(seat, names);
+  return node;
+}
+
+function giftText(gift, names) {
+  const giver = playerName(gift.from, names);
+  return gift.from === gift.to ? [giver, ' 给了自己 1 张幽魂']
+    : [giver, ' 将 1 张幽魂交给了 ', playerName(gift.to, names)];
+}
+
+export function paintAnnouncement(node, board, names) {
   const target = board?.forcedTarget || board?.swapTarget;
-  node.hidden = !target;
-  if (!target) { node.replaceChildren(); return; }
-  const player = seat => {
-    const name = document.createElement('strong');
-    name.textContent = seatName(seat, names);
-    return name;
-  };
-  const action = board.forcedTarget ? '本轮必须出牌' : '换牌';
-  const parts = target === board.coin ? [player(board.coin), ' 指定自己' + action]
-    : [player(board.coin), ' 指定 ', player(target), ' ' + action];
+  const gift = board?.ghostGift;
+  const parts = [];
+  if (target) {
+    const action = board.forcedTarget ? '本轮必须出牌' : '换牌';
+    parts.push(playerName(board.coin, names));
+    if (target === board.coin) parts.push(' 指定自己' + action);
+    else parts.push(' 指定 ', playerName(target, names), ' ' + action);
+  } else if (gift && gift.round === board.round) parts.push(...giftText(gift, names));
+  node.hidden = !parts.length;
   if (node.textContent !== parts.map(part => part.textContent ?? part).join('')) node.replaceChildren(...parts);
+}
+
+export function roundHistory(board, names) {
+  const entries = (board?.history ?? []).map(text => {
+    const row = document.createElement('li');
+    row.textContent = text;
+    return row;
+  });
+  const gift = board?.ghostGift;
+  if (gift) {
+    const row = document.createElement('li');
+    row.append('第 ' + gift.round + ' 轮 · ', ...giftText(gift, names));
+    entries.splice(gift.historyIndex, 0, row);
+  }
+  return entries;
 }
 
 export function paintSeatChoice(row, number, choices, selected, locked) {

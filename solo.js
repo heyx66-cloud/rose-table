@@ -1,7 +1,7 @@
 import {
-  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintNomination, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=seats7';
-import { createSoloTable } from './solo-table.mjs?v=seats7';
+  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=gift7';
+import { createSoloTable } from './solo-table.mjs?v=gift7';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -217,12 +217,9 @@ function showPile({ revealed = [], revealedBySeat }) {
 
 function paintRecord(board) {
   const history = $('history');
-  history.hidden = !board.history.length;
-  history.querySelector('ol').replaceChildren(...board.history.map(text => {
-    const node = document.createElement('li');
-    node.textContent = text;
-    return node;
-  }));
+  const entries = roundHistory(board, game.names);
+  history.hidden = !entries.length;
+  history.querySelector('ol').replaceChildren(...entries);
   $('seat-inventory').replaceChildren(...board.seats.map(({ count, crystal }, index) => {
     const node = document.createElement('li');
     node.textContent = `${index + 1} 号 · ${count} 张 · ${crystal ? '有水晶' : '已用水晶'}`;
@@ -239,7 +236,7 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
-  paintNomination($('swap-announcement'), board, game.names);
+  paintAnnouncement($('swap-announcement'), board, game.names);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';

@@ -372,7 +372,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 
 .swap-announcement { margin: 4px 0; padding: 4px 8px; border-inline-start: 2px solid #bea173; color: #ffe1ad; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
 
-.swap-announcement strong {
+.event-player {
   color: #ffdc98; font-family: "Songti SC", "Noto Serif CJK SC", SimSun, "Source Han Serif SC", serif;
   font-weight: 700;
 }

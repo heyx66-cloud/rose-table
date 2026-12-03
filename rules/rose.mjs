@@ -231,8 +231,10 @@ function advanceRose(m, actor, choice, now) {
       m.peekTarget = number;
       next = phaseFor(m,'draw','抽看手牌',actor,'从'+seatLabel(number)+'随机抽看一张。',[option('draw','抽一张')]);
     } else {
-      if (m.spell === 7) m.hands[number].push(card('ghost'));
-      else m.forced = [number];
+      if (m.spell === 7) {
+        m.hands[number].push(card('ghost'));
+        m.ghostGift = {round:m.round, from:actor + 1, to:number + 1, historyIndex:m.history.length};
+      } else m.forced = [number];
       next = playStep(m);
     }
   } else if (kind === 'draw') {
@@ -267,6 +269,7 @@ function roseView(m, seat) {
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
     ...(swapTarget && {swapTarget}),
+    ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
     signals: darkSeesSignals ? seats.filter(i => ['rose','bishop'].includes(m.roles[i])).map(i => i+1) : [],
     ...(eyes.length && {
