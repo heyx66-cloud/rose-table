@@ -87,6 +87,12 @@ export function createSoloTable(count, onChange, saved) {
     roseProfile.rememberSight(match, 0);
     if (match.step !== lastStep && match.step.kind === 'coinCue' && match.step.duration) match.step.awaitPaint = true;
     lastStep = match.step;
+    // A bot can remember what it learned without saving the privately sampled face on the observer's device.
+    if (match.spell === 11 && match.coin !== 0 && match.peekTarget > 0 && match.peekCard) {
+      if (match.step.kind === 'return') observe(matchView(match, match.coin, roseProfile), memories[match.coin - 1]);
+      delete match.peekCard;
+      match.notices[match.coin] = null;
+    }
     const own = view();
     onChange(own, snapshot());
     if (stopped) return;

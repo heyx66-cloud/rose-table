@@ -348,7 +348,7 @@ function roseView(m, seat) {
   const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   const inspection = m.spell === 11 && Number.isInteger(m.peekTarget) &&
-    (['draw','return'].includes(m.step.kind) || showPlays && m.peekCard)
+    (['draw','return'].includes(m.step.kind) || showPlays)
     ? (m.step.kind === 'draw' ? 'selected' : m.step.kind === 'return' ? 'drawn' : 'returned') : null;
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
     ...(m.round === 1 && m.spell && !isRevealed && !m.plays.some(play => play?.card) && {openingCoin:true}),
