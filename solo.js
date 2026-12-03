@@ -1,7 +1,7 @@
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=gift7';
-import { createSoloTable } from './solo-table.mjs?v=rematch1';
+import { createSoloTable } from './solo-table.mjs?v=rematch2';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];

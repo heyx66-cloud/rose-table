@@ -399,3 +399,9 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   border: 1px solid #a78351; border-radius: .55em; background: #2c2015f5;
   color: #ffedc7; text-align: center; font: 600 clamp(12px, 3vw, 15px)/1.4 system-ui, sans-serif;
 }
+.table-hud:has(.coin-transfer:not([hidden])):has(.night-indicator:not([hidden])) {
+  align-content: center; grid-template-rows: auto auto;
+}
+.table-hud:has(.night-indicator:not([hidden])) .coin-transfer {
+  position: static; transform: none; grid-area: 1 / 1;
+}

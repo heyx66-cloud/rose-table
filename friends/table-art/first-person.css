@@ -68,6 +68,12 @@
   border: 1px solid #a78351; border-radius: .55em; background: #2c2015f5;
   color: #ffedc7; text-align: center; font: 600 clamp(12px, 3vw, 15px)/1.4 system-ui, sans-serif;
 }
+.table-hud:has(.coin-transfer:not([hidden])):has(.night-indicator:not([hidden])) {
+  align-content: center; grid-template-rows: auto auto;
+}
+.table-hud:has(.night-indicator:not([hidden])) .coin-transfer {
+  position: static; transform: none; grid-area: 1 / 1;
+}
 .first-person .round-label { color: #f5e0b5; font: 700 clamp(1.25rem,5.4vw,1.85rem)/1.25 system-ui, sans-serif; letter-spacing: .035em; white-space: nowrap; }
 .crystal-rack {
   --crystal-width: clamp(29px, 8.5vw, 51px);

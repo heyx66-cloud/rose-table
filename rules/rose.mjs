@@ -284,7 +284,8 @@ function roseView(m, seat) {
   const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
-    ...(m.coinFrom && ['handoff','target','linkFirst','linkSecond','draw','return','crystalCue'].includes(m.step.kind) && {coinFrom:m.coinFrom}),
+    ...(m.coinFrom && ['handoff','target','linkFirst','linkSecond','draw','return','crystalCue',
+      'nightPrepare','nightCue','darkNight'].includes(m.step.kind) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),
     ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
