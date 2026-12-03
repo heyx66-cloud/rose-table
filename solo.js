@@ -2,7 +2,7 @@ import { createSeatResult, createOpeningIdentity, openingIdentity } from './tabl
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=identity1';
-import { createSoloTable } from './solo-table.mjs?v=crystalB1';
+import { createSoloTable } from './solo-table.mjs?v=identity1';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];

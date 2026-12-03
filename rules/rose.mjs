@@ -389,7 +389,9 @@ function roseView(m, seat) {
         return 'played';
       }),
     }),
-    linked:m.linked.map(i => i+1),coin:m.coin+1,crystal:m.crystals[seat],spell:m.spell,role:cardNames[m.roles[seat]],
+    // The random opening holder stays in the saved rules state until dawn spends their crystal.
+    ...(m.round > 1 || m.spell != null ? {coin:m.coin+1} : {}),
+    linked:m.linked.map(i => i+1),crystal:m.crystals[seat],spell:m.spell,role:cardNames[m.roles[seat]],
     usedCrystals:m.usedCrystals ?? (m.spell ? [m.spell] : []),
     saved:m.saved,killed:m.killed,saveGoal,killGoal,roseSafe:m.roseSafe,history:m.history,winner:m.winner,
     plays:seats.map(i => m.plays[i] ? (m.plays[i].card ? '已盖牌':'跳过') : ''),
