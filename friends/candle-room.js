@@ -1,6 +1,6 @@
 import {
-  arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=table82';
+  arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
+} from './table-art/first-person.js?v=perspective1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -27,7 +27,7 @@ let clockOffset = 0;
 let actionPending = false;
 let actionFailure;
 let timer;
-let copiedTimer;
+const copiedTimers = new WeakMap();
 let paintedMatch;
 let selectedPlay;
 let selectedSeat;
@@ -183,6 +183,7 @@ function paintRoom() {
   const aborted = Boolean(view.match?.aborted);
   document.querySelector('.room-heading h1').textContent = aborted ? '对局已中止' : '私密房间';
   element('copy-button').hidden = aborted;
+  element('copy-art-invite').hidden = aborted || Boolean(privateCardFragment()) || !rememberedDeck();
   if (aborted) {
     element('invite-field').hidden = true;
     element('room-label').after(element('match-notice'));
@@ -190,7 +191,7 @@ function paintRoom() {
     element('match-prompt').before(element('match-notice'));
   }
   const board = view.match?.board;
-  if (element('coin-transfer')) setMessage('coin-transfer', board?.coinFrom ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家` : '');
+  paintTransfer(element('coin-transfer'), board);
   const rematch = element('rematch-button');
   if (rematch) {
     rematch.hidden = !view.canRematch;
@@ -202,7 +203,7 @@ function paintRoom() {
   element('table-stage').classList.toggle('first-person', Boolean(board));
   element('table-stage').classList.toggle('stage-table', Boolean(board));
   element('game-tools').hidden = false;
-  element('local-art-open').hidden = !board;
+  element('local-art-open').hidden = !board || Boolean(privateCardFragment());
   if (element('leave-warning')) element('leave-warning').textContent = view.match?.aborted || board?.winner
     ? '退出后将返回首页。' : running ? '退出后，全桌对局会立即中止。'
     : '退出后将释放你的座位。如果此时已经开局，全桌对局会立即中止。';
@@ -210,7 +211,7 @@ function paintRoom() {
   setMessage('player-status', aborted ? '' : board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
-  paintAnnouncement(element('swap-announcement'), board, view.seats.map(seat => seat.nickname));
+  paintAnnouncement(element('swap-announcement'), view.match, view.seats.map(seat => seat.nickname), own.number);
   element('round-rack').hidden = !board;
   setMessage('live-round', board ? `第 ${board.round} / ${board.seats.length} 轮` : '');
   setMessage('night-indicator', nightStatus(board));
@@ -478,7 +479,7 @@ function paintMatch() {
     const hasPlayChoice = decisions.some(choice => choice.id.startsWith('play:'));
     const hint = match?.board && (skillPrompt(match, view.seats.map(s => s.nickname)) ||
       (match.board.recognitionTotal ? match.label : ''));
-    setMessage('match-prompt', match?.board ? match.prompt && hint : match?.prompt?.text);
+    setMessage('match-prompt', match?.board ? element('swap-announcement').hidden && match.prompt && hint : match?.prompt?.text);
     const choices = decisions.filter(choice => !match.board || !choice.id.startsWith('seat:') && !choice.id.startsWith('play:')).map(choice => {
       const node = document.createElement('button');
       node.type = 'button';
@@ -745,23 +746,28 @@ element('start-button').addEventListener('click', () => {
   if (view?.canStart) submitRoom('start', { seats: view.seats.length, startCount:view.startCount });
 });
 
-element('copy-button').addEventListener('click', async () => {
-  const link = roomURL(roomCode);
-  const button = element('copy-button');
+async function copyInvite(button, fragment) {
+  const url = new URL(roomURL(roomCode));
+  url.hash = fragment;
+  const link = url.href;
   const field = element('invite-field');
   try {
     await navigator.clipboard.writeText(link);
     field.hidden = true;
     button.textContent = '链接已复制';
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(() => { button.textContent = '复制邀请链接'; }, 2200);
+    clearTimeout(copiedTimers.get(button));
+    copiedTimers.set(button, setTimeout(() => {
+      button.textContent = button.id === 'copy-art-invite' ? '复制实体牌邀请' : '复制邀请链接';
+    }, 2200));
   } catch {
     field.value = link;
     field.hidden = false;
     field.focus();
     field.select();
   }
-});
+}
+element('copy-button').addEventListener('click', event => copyInvite(event.currentTarget, privateCardFragment()));
+element('copy-art-invite').addEventListener('click', event => copyInvite(event.currentTarget, rememberedDeck()));
 
 window.addEventListener('online', () => schedulePoll(0));
 window.addEventListener('offline', () => {

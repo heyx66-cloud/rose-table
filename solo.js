@@ -1,7 +1,7 @@
 import {
-  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=table82';
-import { createSoloTable } from './solo-table.mjs?v=table82';
+  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=perspective1';
+import { createSoloTable } from './solo-table.mjs?v=perspective1';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -93,7 +93,7 @@ function makePlaySlot(index) {
 
 function paintPlay(seat, slot, play, anonymous) {
   const kind = play?.face ? 'played' : play ?? '';
-  const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
+  const label = { pending: '待选', played: '已出', passed: '不出' }[kind] ?? '';
   const face = kind === 'played' && !anonymous
     ? (game.match.board.revealedBySeat ? play?.face ?? null : null) : undefined;
   seat.dataset.play = kind;
@@ -238,18 +238,14 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
-  paintAnnouncement($('swap-announcement'), board, game.names);
+  const hasAnnouncement = paintAnnouncement($('swap-announcement'), game.match, game.names, 1);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
   paintBudSlots($('score'), board);
   paintCrystals($('crystal-trail'), board);
   const nightHint = $('night-indicator');
-  const transfer = $('coin-transfer');
-  if (transfer) {
-    transfer.textContent = board.coinFrom ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家` : '';
-    transfer.hidden = !board.coinFrom;
-  }
+  paintTransfer($('coin-transfer'), board);
   nightHint.textContent = nightStatus(board);
   nightHint.hidden = !nightHint.textContent;
   nightHint.classList.toggle('is-cue', Boolean(board.nightCue));
@@ -316,6 +312,7 @@ function render() {
   }
   const instruction = skillPrompt(game.match, game.names);
   if (instruction) $('desc').textContent = instruction;
+  if (hasAnnouncement && !board.winner) $('desc').textContent = '';
   paintSeats();
 }
 

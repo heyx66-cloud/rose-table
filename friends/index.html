@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#18110e">
   <meta name="referrer" content="no-referrer">
   <meta name="rose-room-api" content="https://rose-friends-sync.pages.dev">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://rose-friends-sync.pages.dev; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src https://music.163.com https://*.music.126.net; connect-src 'self' https://rose-friends-sync.pages.dev; base-uri 'none'; form-action 'self'">
   <title>血与刃的白蔷薇 · 好友房</title>
   <link rel="stylesheet" href="./table-art/candlelight.css">
-  <link rel="stylesheet" href="./candle-room.css?v=table82">
-  <link rel="stylesheet" href="./table-art/first-person.css?v=table82">
-  <script type="module" src="./candle-room.js?v=table82"></script>
+  <link rel="stylesheet" href="./candle-room.css?v=perspective1">
+  <link rel="stylesheet" href="./table-art/first-person.css?v=perspective1">
+  <script type="module" src="./candle-room.js?v=perspective1"></script>
+  <script type="module" src="./table-art/music.js?v=1"></script>
 </head>
 <body>
   <main class="shell coven-room" id="shell">
@@ -25,8 +26,11 @@
           <span class="crest" aria-hidden="true"><span>✿</span></span>
           <span>血与刃的白蔷薇</span>
         </a>
-        <span class="capacity">5–10 人</span>
-        <div class="game-tools" hidden id="game-tools"><span id="game-connection" role="status" hidden></span><button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button><button class="text-button" id="leave-room" type="button">退出房间</button></div>
+        <div class="brand-tools">
+          <span class="capacity">5–10 人</span>
+          <div class="game-tools" hidden id="game-tools"><span id="game-connection" role="status" hidden></span><button class="art-settings" id="local-art-open" type="button" aria-label="本机牌面">✦</button><button class="text-button" id="leave-room" type="button">退出房间</button></div>
+          <button id="table-music" type="button" aria-label="播放背景音乐"><span aria-hidden="true">♫</span></button>
+        </div>
       </header>
       <p class="error" id="private-art-error" role="alert" hidden></p>
 
@@ -57,6 +61,7 @@
         <div class="roster-heading">
           <h2>席位 <span id="seat-count"></span></h2>
           <button class="text-button invite" id="copy-button" type="button">复制邀请链接</button>
+          <button class="text-button invite" id="copy-art-invite" type="button" hidden>复制实体牌邀请</button>
         </div>
         <input aria-label="邀请链接" class="invite-field" id="invite-field" readonly hidden>
         <div class="table-stage" id="table-stage">

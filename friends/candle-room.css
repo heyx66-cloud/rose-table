@@ -387,6 +387,7 @@ button.card-face:hover { transform: translateY(-2px); }
 .has-room:has(.first-person) .desk { padding: max(7px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
 .has-room:has(.first-person) .capacity, .first-person .room-heading, .first-person .roster-heading { display: none; }
 .game-tools { display: flex; align-items: center; gap: 8px; color: #eed1a5; font-size: .79rem; }
+.brand-tools { display: flex; align-items: center; gap: 4px; }
 .room.first-person { padding-top: 5px; }
 .first-person .table-stage { margin-block: 0 6px; }
 .first-person .table-chain { opacity: .72; }

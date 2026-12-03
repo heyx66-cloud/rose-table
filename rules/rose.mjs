@@ -138,6 +138,8 @@ function createRose(count) {
 function passCoin(m) {
   delete m.coinFrom;
   delete m.swappedSeat;
+  delete m.peekTarget;
+  delete m.peekCard;
   m.usedCrystals ??= m.spell ? [m.spell] : [];
   m.spell = null;
   m.linked = [];
@@ -336,7 +338,13 @@ function roseView(m, seat) {
   const isRevealed = ['reveal', 'end'].includes(m.step.kind);
   const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
+  // The selected player can know that their hand was inspected. Only the
+  // holder receives the target number and the private face for the draw.
+  const inspection = m.spell === 11 && Number.isInteger(m.peekTarget) &&
+    (['draw','return'].includes(m.step.kind) || showPlays && m.peekCard)
+    ? (m.step.kind === 'draw' ? 'selected' : m.step.kind === 'return' ? 'drawn' : 'returned') : null;
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
+    ...(inspection && {inspection, ...(seat === m.peekTarget && {myHandInspected:true})}),
     ...(m.coinFrom && ['handoff','target','linkFirst','linkSecond','draw','return','crystalCue',
       'nightPrepare','nightCue','darkNight'].includes(m.step.kind) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),

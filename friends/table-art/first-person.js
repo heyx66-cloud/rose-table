@@ -77,18 +77,130 @@ function giftText(gift, names) {
     : [giver, ' 将 1 张幽魂交给了 ', playerName(gift.to, names)];
 }
 
-export function paintAnnouncement(node, board, names) {
-  const target = board?.forcedTarget || board?.swapTarget;
-  const gift = board?.ghostGift;
-  const parts = [];
+export function paintTransfer(node, board) {
+  if (!node) return;
+  const effect = crystalEffects[board?.spell - 1];
+  const text = board?.coinFrom && effect
+    ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家\n技能为：${effect}` : '';
+  if (node.textContent !== text) node.textContent = text;
+  node.hidden = !text;
+}
+
+function announcementParts(match, me, names) {
+  const b = match?.board;
+  if (!b?.spell) return [];
+  const actor = b.coin;
+  const kind = match.label;
+  const who = n => n === me ? ['你（', n, '）'] : [n];
+  const from = who(actor);
+  const played = b.seatPlays;
+  const target = b.forcedTarget || b.swapTarget;
   if (target) {
-    const action = board.forcedTarget ? '本轮必须出牌' : '换牌';
-    parts.push(playerName(board.coin, names));
-    if (target === board.coin) parts.push(' 指定自己' + action);
-    else parts.push(' 指定 ', playerName(target, names), ' ' + action);
-  } else if (gift && gift.round === board.round) parts.push(...giftText(gift, names));
-  node.hidden = !parts.length;
-  if (node.textContent !== parts.map(part => part.textContent ?? part).join('')) node.replaceChildren(...parts);
+    const action = b.forcedTarget ? '本轮必须出牌'
+      : kind === '替换盖牌' ? '替换盖牌' : '完成了换牌';
+    const next = target === me && match.prompt && ['秘密出牌','替换盖牌'].includes(kind)
+      ? '，请选择一张手牌。' : '。';
+    if (target === actor) return [...from, b.swapTarget && kind !== '替换盖牌' ? ' 已完成自己的换牌。' : ' 指定自己' + action + next];
+    if (b.swapTarget && kind !== '替换盖牌') return [...from, ' 指定的 ', ...who(target), ' 已完成换牌。'];
+    return [...from, ' 指定 ', ...who(target), ' ' + action + next];
+  }
+  const gift = b.ghostGift;
+  if (gift?.round === b.round) {
+    if (gift.to === actor) return [...from, ' 给自己加了 1 张幽魂。'];
+    if (gift.to === me) return ['你（', me, '）收到了 ', actor, ' 送来的 1 张幽魂。'];
+    return [...from, ' 将 1 张幽魂交给了 ', gift.to, '。'];
+  }
+  if (b.inspection) {
+    if (actor === me && b.peekTarget) {
+      return [...from, ' 正在抽看 ', b.peekTarget,
+        b.peekCard ? ' 的手牌，抽到「' + b.peekCard + '」，请归还。' : ' 的手牌，请抽一张。'];
+    }
+    const verb = {selected:'准备抽看', drawn:'正在查看', returned:'已看完并归还'}[b.inspection];
+    return b.myHandInspected ? [actor, ' ' + verb + '你（', me, '）的一张手牌。']
+      : [...from, ' ' + verb + '一张手牌。'];
+  }
+  if ((b.spell === 3 || b.spell === 4) && played) {
+    const neighbor = (actor - 1 + (b.spell === 3 ? -1 : 1) + played.length) % played.length + 1;
+    return [...from, ' 发动随机出牌，', ...who(neighbor),
+      b.plays[neighbor - 1] === '已盖牌' ? ' 已随机盖下 1 张手牌。' : ' 没有手牌可出。'];
+  }
+  if (b.spell === 8 && played) {
+    const adjacent = b.seats.flatMap((s, i) => s.forced ? [i + 1] : []);
+    if (adjacent.length === 2) return [...from, ' 发动水晶，', ...who(adjacent[0]), ' 和 ',
+      ...who(adjacent[1]), ' 有牌必须出。', ...(adjacent.includes(me) && match.prompt && kind === '秘密出牌' ? ['请选择一张手牌。'] : [])];
+  }
+  if (b.spell === 5 && b.linked.length) {
+    const [first, second] = b.linked;
+    if (!second) return [...from, ' 选定 ', ...who(first), actor === me ? '，请选择第二位绑定对象。' : '，正在选择第二人。'];
+    const parts = [...from, ' 绑定了 ', ...who(first), ' 和 ', ...who(second), '。'];
+    if (b.linked.includes(me) && match.prompt && kind === '秘密出牌') {
+      const choices = match.prompt.choices;
+      parts.push(choices.every(c => c.id === 'pass') ? '另一席没出牌，请选择不出牌。'
+        : choices.some(c => c.id === 'pass') ? '请决定是否出牌。' : '另一席已出牌，请盖一张牌。');
+    }
+    return parts;
+  }
+  if (b.spell === 10 && b.revealed) return [...from, ' 的换牌阶段已结束，本轮没有换牌。'];
+  if (b.spell === 2 && b.revealed) return [...from, ' 发动的水晶让本轮盖牌按出牌顺序公开。'];
+  if (b.spell === 6 && played && !b.revealed) return [...from,
+    actor === me && match.prompt ? ' 最后行动，请决定是否出牌。' : ' 将在本轮最后决定是否出牌。'];
+  if (b.spell === 9 && b.night && match.prompt) return [...from, ' 发动了入夜水晶，请看示意席位，再确认已认人。'];
+  if (actor === me && match.prompt && !['传递奉献硬币','准备闭眼'].includes(kind) && !b.night) {
+    const hint = skillPrompt(match, names);
+    if (hint) return [...from, ' · ' + hint];
+  }
+  return [];
+}
+
+const announcements = new WeakMap();
+export function paintAnnouncement(node, match, names, me) {
+  const parts = announcementParts(match, me, names);
+  const text = parts.map(part => typeof part === 'number' ? seatName(part, names) : part).join('');
+  const key = JSON.stringify([match?.board?.round, text]);
+  const prior = announcements.get(node);
+  if (prior?.key === key) {
+    if (match?.prompt && prior.finish) prior.finish();
+    return Boolean(text);
+  }
+  if (prior) cancelAnimationFrame(prior.frame);
+  const state = {key, frame:0};
+  announcements.set(node, state);
+  node.hidden = !text;
+  node.replaceChildren();
+  if (!text) return false;
+  const accessible = document.createElement('span');
+  accessible.className = 'announcement-reader';
+  accessible.textContent = text;
+  const visual = document.createElement('span');
+  visual.setAttribute('aria-hidden', 'true');
+  node.append(accessible, visual);
+  const chunks = parts.map(part => {
+    const element = typeof part === 'number' ? playerName(part, names) : document.createElement('span');
+    const letters = Array.from(typeof part === 'number' ? element.textContent : part);
+    element.textContent = '';
+    visual.append(element);
+    return {element, letters};
+  });
+  function show(count) {
+    for (const {element, letters} of chunks) {
+      element.textContent = letters.slice(0, Math.max(0, count)).join('');
+      count -= letters.length;
+    }
+  }
+  state.finish = () => { cancelAnimationFrame(state.frame); show(Infinity); state.finish = null; };
+  if (match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
+  else {
+    const started = performance.now();
+    const interval = Math.min(20, 240 / text.length);
+    function tick(now) {
+      const count = 1 + Math.floor((now - started) / interval);
+      show(count);
+      if (count < text.length) state.frame = requestAnimationFrame(tick);
+      else state.finish = null;
+    }
+    tick(started);
+  }
+  return true;
 }
 
 export function roundHistory(board, names) {
@@ -275,7 +387,7 @@ export function paintSeatPlay(seat, play) {
   const status = seat.querySelector('.seat-decision');
   const token = seat.querySelector('.seat-token');
   const kind = play?.face ? 'played' : play;
-  const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
+  const label = { pending: '待选', played: '已出', passed: '不出' }[kind] ?? '';
   if (status.textContent !== label) status.textContent = label;
   if (seat.dataset.play !== (kind ?? '')) {
     seat.dataset.play = kind ?? '';
@@ -379,7 +491,7 @@ export function paintBudSlots(node, board) {
     const track = document.createElement('span');
     track.className = 'bud-track';
     track.setAttribute('aria-hidden', 'true');
-    for (let index = 0; index < (tone === 'blade' ? 1 : goal); index++) {
+    for (let index = 0; index < goal; index++) {
       const slot = document.createElement('i');
       slot.classList.toggle('filled', index < count);
       if (tone === 'rose') {
@@ -412,6 +524,13 @@ export function paintBudSlots(node, board) {
 
 export function privateCardFragment() {
   return /^#cards=[A-Za-z0-9_-]{43}$/.test(location.hash) ? location.hash : '';
+}
+
+export function rememberedDeck() {
+  try {
+    const saved = localStorage.getItem('rose-table.private-deck.v1');
+    return /^#cards=[A-Za-z0-9_-]{43}$/.test(saved) ? saved : '';
+  } catch { return ''; }
 }
 
 async function loadPrivateCards(fragment) {
@@ -508,26 +627,31 @@ function updateArt(files) {
 }
 
 export async function installLocalArt() {
-  const fragment = privateCardFragment();
+  const explicit = privateCardFragment();
+  const fragment = explicit || rememberedDeck();
+  let files = {};
   if (fragment) {
-    document.getElementById('local-art-open').hidden = true;
+    document.getElementById('local-art-open').hidden = Boolean(explicit);
     document.documentElement.classList.add('private-art');
     try {
-      updateArt(await loadPrivateCards(fragment));
+      files = await loadPrivateCards(fragment);
+      updateArt(files);
+      try { localStorage.setItem('rose-table.private-deck.v1', fragment); } catch { /* The link still works in this tab. */ }
     } catch {
       const message = document.getElementById('private-art-error');
       message.hidden = false;
       message.textContent = '实体牌图未能加载，请用原私用链接重试。';
     }
-    return;
+    if (explicit) return;
   }
   const picker = document.getElementById('local-art-files');
   const dialog = document.getElementById('local-art');
   const status = document.getElementById('local-art-status');
   const reset = document.getElementById('local-art-reset');
   let db;
-  let files = {};
   function save() {
+    try { localStorage.removeItem('rose-table.private-deck.v1'); } catch { /* Optional preference. */ }
+    document.documentElement.classList.remove('private-art');
     updateArt(files);
     if (!db) return;
     const transaction = db.transaction('deck', 'readwrite');
@@ -536,12 +660,14 @@ export async function installLocalArt() {
   }
   try {
     db = await openArtStore();
-    const request = db.transaction('deck').objectStore('deck').get('cards');
-    files = await new Promise((resolve, reject) => {
+    if (!fragment) {
+      const request = db.transaction('deck').objectStore('deck').get('cards');
+      files = await new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result || {});
       request.onerror = () => reject(request.error);
-    });
-    updateArt(files);
+      });
+      updateArt(files);
+    }
   } catch { /* A private browsing session can still use the selected files. */ }
   document.getElementById('local-art-open').addEventListener('click', () => dialog.showModal());
   picker.addEventListener('change', async () => {
