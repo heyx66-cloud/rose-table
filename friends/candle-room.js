@@ -43,11 +43,17 @@ nicknameInput.value = displayName(readKey(nicknameKey) ?? '');
 nicknameInput.addEventListener('input', () => { nicknameEdited = true; });
 installLocalArt();
 document.querySelector('.brand a').href = roomURL();
-new ResizeObserver(() => {
-  paintChain(view?.match?.board?.linked);
-  clearStarSpace(element('table-stage'));
-  fitReveal();
-}).observe(element('table-stage'));
+let layoutFrame;
+function scheduleTableLayout() {
+  cancelAnimationFrame(layoutFrame);
+  layoutFrame = requestAnimationFrame(() => {
+    paintChain(view?.match?.board?.linked);
+    clearStarSpace(element('table-stage'));
+    fitReveal();
+  });
+}
+new ResizeObserver(scheduleTableLayout).observe(element('table-stage'));
+window.addEventListener('resize', scheduleTableLayout);
 element('roster').addEventListener('transitionend', event => {
   if (event.propertyName === 'top' || event.propertyName === 'left') paintChain(view?.match?.board?.linked);
 });
