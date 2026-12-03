@@ -403,7 +403,7 @@ function paintBoard(board) {
     return entry;
   });
   record.querySelector('.seat-inventory').replaceChildren(...inventory);
-  record.querySelector('ol').replaceChildren(...roundHistory(board, view.seats.map(s => s.nickname)).reverse());
+  record.querySelector('ol').replaceChildren(...roundHistory(board, view?.seats.map(s => s.nickname) ?? []).reverse());
 }
 
 element('my-crystal').addEventListener('click', () => {
