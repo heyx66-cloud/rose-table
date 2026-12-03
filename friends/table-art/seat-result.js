@@ -168,7 +168,8 @@ export function createSeatResult(storageName, rate) {
         const count = String(rating?.[choice] ?? 0);
         const number = button.lastElementChild;
         if (number.textContent !== count) number.textContent = count;
-        button.disabled = context.self === i + 1 || !rating || Boolean(row.dataset.pending);
+        button.disabled = context.self === i + 1 || !rating;
+        button.setAttribute('aria-disabled', String(button.disabled || Boolean(row.dataset.pending)));
         button.setAttribute('aria-pressed', String(rating?.mine === choice));
         button.setAttribute('aria-label', (i + 1) + '号 ' + context.names[i] + (choice === 'rose' ? ' 玫瑰 ' : ' 便便 ') + count);
       }
