@@ -99,9 +99,13 @@ function makeDialog() {
   dialog.setAttribute('aria-describedby', 'seat-result-team');
   dialog.innerHTML = `<div class="result-field" aria-hidden="true"></div>
     <div class="result-panel">
-      <div class="result-emblem" aria-hidden="true"><i></i></div>
-      <h2 id="seat-result-title" lang="en"></h2>
-      <p id="seat-result-team"></p>
+      <header class="result-scene">
+        <img class="result-art" width="900" height="600" alt="">
+        <div class="result-heading">
+          <h2 id="seat-result-title" lang="en"></h2>
+          <p id="seat-result-team"></p>
+        </div>
+      </header>
       <ol class="result-roster" aria-label="本局席位评价"></ol>
       <div class="rating-error" role="status"></div>
       <form method="dialog"><button autofocus>返回牌桌</button></form>
@@ -201,6 +205,9 @@ export function createSeatResult(storageName, rate) {
     dialog ??= makeDialog();
     dialog.dataset.team = team;
     dialog.dataset.outcome = won ? 'win' : 'lose';
+    const art = dialog.querySelector('.result-art');
+    art.src = new URL(winner === '白蔷薇' ? 'white-rose-offering.webp' : 'blood-blade-interruption.webp', import.meta.url).href;
+    art.alt = winner === '白蔷薇' ? '白蔷薇献入圣杯' : '血刃截断白蔷薇的献祭';
     dialog.querySelector('h2').textContent = won ? 'YOU WIN' : 'YOU LOSE';
     dialog.querySelector('p').textContent = team + '方' + (won ? '胜利' : '失败');
     makeRows();

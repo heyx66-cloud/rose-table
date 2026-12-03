@@ -33,36 +33,6 @@
   color: #e6d6ce;
   background: radial-gradient(ellipse at 50% 13%, #68474477, transparent 60%), linear-gradient(130deg, #302322, #211c1d 60%, #302323);
 }
-.seat-result .result-emblem {
-  width: 72px; height: 72px; position: relative; margin: 0 auto 20px;
-  color: #e9c685; border: 1px solid #ac8c55; border-radius: 50%;
-  background: radial-gradient(ellipse, #b589464d, transparent 72%);
-  box-shadow: 0 0 0 4px #34271e, 0 0 0 5px #a586585e;
-}
-.result-emblem::before, .result-emblem::after {
-  content: ""; position: absolute; width: 29px; height: 1px;
-  top: 50%; background: currentColor; opacity: .57;
-}
-.result-emblem::before { right: calc(100% + 12px); }
-.result-emblem::after { left: calc(100% + 12px); }
-.result-emblem i {
-  position: absolute; left: 50%; bottom: 15px; width: 11px; height: 22px;
-  transform: translateX(-50%); border-radius: 2px 3px 1px 1px;
-  background: linear-gradient(90deg, #a7854f, #f1dfab 53%, #c19c61);
-}
-.result-emblem i::before {
-  content: ""; position: absolute; width: 10px; height: 17px; bottom: 25px; left: 1px;
-  border-radius: 85% 12% 72% 32%; transform: rotate(9deg);
-  background: #ffe5a0; box-shadow: 0 0 9px #ffd77b, 0 0 20px 3px #e9a9529c;
-}
-.result-emblem i::after {
-  content: ""; position: absolute; bottom: -3px; left: -7px; width: 25px; height: 3px;
-  border-radius: 50%; background: #bb9867;
-}
-.seat-result[data-outcome="lose"] .result-emblem { color: #b49487; filter: saturate(.48); }
-.seat-result[data-outcome="lose"] .result-emblem i::before {
-  transform-origin: center bottom; animation: candle-fade 1.8s ease-out both;
-}
 .seat-result h2 {
   margin: 0; color: inherit; font: 500 clamp(40px, 11vw, 58px)/1.12 Georgia, 'Times New Roman', serif;
   letter-spacing: .035em; text-shadow: 0 2px 5px #0006;
@@ -94,10 +64,8 @@
   100% { opacity: 0; transform: translateY(110vh) rotate(var(--spin)); }
 }
 @keyframes table-dim { from { background: #120c0a66; } to { background: #100a0bd6; } }
-@keyframes candle-fade { from { opacity: 1; transform: scale(1); } to { opacity: .38; transform: scale(.57); } }
 @media (prefers-reduced-motion: reduce) {
   .seat-result[data-outcome="lose"]::backdrop { animation: none; background: #100a0bd6; }
-  .seat-result[data-outcome="lose"] .result-emblem i::before { animation: none; opacity: .38; transform: scale(.57); }
   .seat-result .result-field { display: none; }
 }
 
@@ -142,10 +110,20 @@
   width: min(calc(100% - 28px), 27rem);
   max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   display: flex; flex-direction: column; align-items: stretch;
-  padding: clamp(12px, 3vh, 28px) clamp(12px, 4vw, 23px) 16px;
+  --result-gutter: clamp(12px, 4vw, 23px);
+  padding: 0 var(--result-gutter) 16px;
 }
-.seat-result[data-outcome] .result-emblem { flex: none; margin-bottom: 13px; }
-.seat-result[data-outcome] #seat-result-team { margin: 2px 0 15px; }
+.result-scene {
+  position: relative; flex: none; isolation: isolate; overflow: hidden; margin: 0 calc(-1 * var(--result-gutter)) 6px;
+  aspect-ratio: 3 / 2; max-height: 33vh; background: #35281f;
+}
+.result-scene .result-art { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 44%; }
+.result-heading {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: end; align-items: center;
+  padding: 8px 0 12px; background: linear-gradient(0deg, #221a16 0%, #19110ed9 14%, #100c0a44 36%, transparent 60%);
+}
+.seat-result[data-outcome] .result-heading h2 { font-size: clamp(30px, 9vw, 46px); line-height: 1; }
+.seat-result[data-outcome] #seat-result-team { margin: 4px 0 0; font-size: 15px; }
 .result-roster {
   list-style: none; padding: 0 2px; margin: 0 0 15px; min-height: 0; overflow-y: auto;
   max-height: min(42vh, 22rem); overscroll-behavior: contain; scrollbar-width: thin;
@@ -171,9 +149,6 @@
 .seat-result .result-roster button:disabled { cursor: default; }
 .result-roster li:not([data-pending]) button:disabled { border-color: transparent; background: transparent; }
 .rating-error:not(:empty) { margin-bottom: 8px; color: #ffb4a1; font-size: 14px; }
-@media (max-height: 640px) {
-  .seat-result[data-outcome] .result-emblem { display: none; }
-}
 .private-art .opening-identity .paper-title, .private-art .opening-identity .paper-crest { visibility: hidden; }
 @keyframes identity-light { from { opacity: .7; filter: brightness(.78); } to { opacity: 1; filter: brightness(1); } }
 @media (prefers-reduced-motion: reduce) { .opening-identity .identity-frame { animation: none; } }
