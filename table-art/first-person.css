@@ -401,7 +401,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 @keyframes table-music-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #table-music[data-playing="true"] span { animation: none; } }
 @media (orientation: portrait) {
-  .first-person .match-choices button, .first-person footer button { min-height: 44px; }
+  #match-choices button, #controls footer button { min-height: 44px; }
 }
 :is(.table-meta, .round-rack) > .table-progress {
   grid-area: auto; grid-column: 1 / -1; justify-self: stretch;
