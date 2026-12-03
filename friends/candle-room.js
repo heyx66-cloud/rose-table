@@ -30,6 +30,7 @@ let paintedClockOffset = 0;
 let actionPending = false;
 let actionFailure;
 let timer;
+let pollDue = 0;
 let paintedCue;
 const cueClient = (() => {
   const id = crypto.randomUUID();
@@ -586,11 +587,15 @@ function accept(next) {
     element('my-crystal').setAttribute('aria-expanded', 'false');
     if (!leaving && element('leave-dialog').open) element('leave-dialog').close();
   }
+  const previousInterval = pollInterval();
   // Presence and rematch availability can change even at the same revision.
-  const unchanged = connected && view && view.revision === next.revision &&
-    JSON.stringify(view) === JSON.stringify(next);
+  const unchanged = connected && view &&
+    JSON.stringify({...view, revision: next.revision}) === JSON.stringify(next);
   view = next;
   connected = true;
+  const interval = pollInterval();
+  // An action response can enter the handoff while a slower poll is still scheduled.
+  if (!polling && interval < previousInterval && pollDue > performance.now() + interval) schedulePoll(interval);
   if (unchanged) {
     syncArtInvite();
     if (clockOffset !== paintedClockOffset) {
@@ -632,12 +637,21 @@ function showRoom(next) {
   element('room').hidden = false;
   element('shell').classList.add('has-room');
   accept(next);
-  schedulePoll(1200);
+  schedulePoll();
 }
 
-function schedulePoll(milliseconds = document.hidden ? 12_000
-  : (view?.match?.board?.night || view?.match?.board?.nightCue || view?.match?.board?.coinCue || view?.match?.board?.crystalCue) ? 350 : 1_200) {
+function pollInterval() {
+  if (document.hidden) return 12_000;
+  const match = view?.match;
+  const board = match?.board;
+  // Look for the transfer while the holder is choosing, as well as during its cue.
+  if (match?.label === '传递奉献硬币' || board?.night || board?.nightCue || board?.coinCue || board?.crystalCue) return 350;
+  return 1200;
+}
+
+function schedulePoll(milliseconds = pollInterval()) {
   clearTimeout(timer);
+  pollDue = performance.now() + milliseconds;
   timer = setTimeout(poll, milliseconds);
 }
 
@@ -707,13 +721,28 @@ element('entry-form').addEventListener('submit', async event => {
   }
 });
 
+function paintPendingControls(operation) {
+  if (operation !== 'action' || !view.match?.board) {
+    paintRoom();
+    return;
+  }
+  updateChoiceControls();
+  const choices = view.match.prompt?.choices;
+  if (choices?.some(choice => choice.id.startsWith('seat:'))) {
+    for (const [number, row] of seatRows) {
+      paintSeatChoice(row, number, choices, selectedSeat, actionPending || !connected);
+    }
+  }
+  element('rematch-button').disabled = actionPending || !connected;
+}
+
 async function submitRoom(operation, payload) {
   if (leaving || actionPending || !view || !connected) return;
   actionPending = true;
   payload = {...payload, game:view.game};
   actionFailure = undefined;
   paintActionFailure();
-  paintRoom();
+  paintPendingControls(operation);
   try {
     accept(await request(`/${roomCode}/${operation}`, token, payload));
   } catch (error) {
@@ -722,7 +751,7 @@ async function submitRoom(operation, payload) {
     schedulePoll(0);
   } finally {
     actionPending = false;
-    if (view) paintRoom();
+    if (view) paintPendingControls(operation);
   }
 }
 

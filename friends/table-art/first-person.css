@@ -559,3 +559,23 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   font-size: clamp(18px, 4.6vw, 22px);
   line-height: 1.15;
 }
+
+/* The ten-seat daytime table is static. Its mobile surface includes the original wood,
+   varnish, rim and shadows so repainting one card doesn't redraw each effect. */
+@media (orientation: portrait) and (min-width: 360px) and (max-width: 500px) {
+  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table {
+    background: #392012;
+    border: 0;
+    box-shadow: none;
+  }
+  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table::before {
+    inset: -12.5%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: url('./table-day.webp') center / 100% 100% no-repeat;
+  }
+  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table::after {
+    content: none;
+  }
+}
