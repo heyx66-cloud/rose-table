@@ -584,6 +584,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 /* The rim, wood and shadows share the bitmap's alpha contour. Seats and HUD are siblings. */
 #table-stage > .coven-table {
   --table-surface: url('./table-day.webp');
+  container-type: inline-size;
   isolation: isolate;
   border: 0;
   background: transparent;
@@ -593,12 +594,12 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 #table-stage > .coven-table::before {
   content: '';
   position: absolute;
-  inset: -12.5%;
+  inset: -12.5% -6%;
   z-index: -1;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: var(--table-surface) center / 100% 100% no-repeat;
+  background: var(--table-surface) center / 125cqw 100% no-repeat;
   pointer-events: none;
 }
 #table-stage > .coven-table::after { content: none; }
