@@ -574,27 +574,31 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   line-height: 1.15;
 }
 
-/* The ten-seat daytime table is static. Its mobile surface includes the original wood,
-   varnish, rim and shadows so repainting one card doesn't redraw each effect. */
-@media (orientation: portrait) and (min-width: 360px) and (max-width: 500px) {
-  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table {
-    background: #392012;
-    border: 0;
-    box-shadow: none;
-  }
-  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table::before {
-    inset: -12.5%;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: url('./table-day.webp') center / 100% 100% no-repeat;
-  }
-  .has-room:not(.night) .stage-table:has(#roster > :nth-child(9)) > .coven-table::after {
-    content: none;
-  }
-}
+
 
 @media (max-width: 720px) {
   #table-stage:has(#roster .long-name) { min-height: 470px; }
   #table-stage:has(#roster > :nth-child(7)):has(#roster .long-name) { min-height: 640px; }
 }
+
+/* The rim, wood and shadows share the bitmap's alpha contour. Seats and HUD are siblings. */
+#table-stage > .coven-table {
+  --table-surface: url('./table-day.webp');
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.night #table-stage > .coven-table { --table-surface: url('./table-night.webp'); }
+#table-stage > .coven-table::before {
+  content: '';
+  position: absolute;
+  inset: -12.5%;
+  z-index: -1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--table-surface) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+#table-stage > .coven-table::after { content: none; }
