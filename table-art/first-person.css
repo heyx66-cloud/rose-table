@@ -319,7 +319,7 @@
   width: 100%;
   --table-portrait-width: clamp(41px, 12vw, 58px);
 }
-.first-person .viewer-slot .seat-plaque { display: none; }
+.first-person .viewer-slot .seat-plaque { right: -2px; bottom: 1px; }
 .first-person .viewer-slot .seat-name { padding-inline: 0; font-size: .82rem; font-weight: 700; color: #ffdea8; }
 .first-person .hand-cards { display: flex; justify-content: flex-end; align-items: end; gap: 4px; overflow-x: auto; overflow-y: clip; padding: 8px 2px 3px; scrollbar-width: thin; }
 .first-person .hand-cards > * { width: var(--hand-paper-width); flex: 0 0 auto; }
