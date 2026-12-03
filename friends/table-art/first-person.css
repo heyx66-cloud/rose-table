@@ -477,9 +477,9 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   display: block; grid-column: 1 / -1; width: min(100%, 330px); height: 86px;
   margin: 0 0 0 auto; border: 0;
 }
-#table-music[data-playing="true"] span { animation: table-music-turn 4s linear infinite; }
+#table-music:is([data-playing="true"], [data-playing="external"]) span { animation: table-music-turn 4s linear infinite; }
 @keyframes table-music-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #table-music[data-playing="true"] span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #table-music:is([data-playing="true"], [data-playing="external"]) span { animation: none; } }
 @media (orientation: portrait) {
   #match-choices button, #controls footer button { min-height: 44px; }
 }
