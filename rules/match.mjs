@@ -31,7 +31,7 @@ export function newMatch(profile, seatCount) {
   };
 }
 
-export function applyMatchChoice(match, profile, seat, input, now = Date.now()) {
+export function applyMatchChoice(match, profile, seat, input, now = Date.now(), automated = false) {
   const previous = match.replies[seat];
   if (previous?.phase === input.phase && previous.choice === input.choice) return 'replay';
   if (match.phase !== input.phase) return 'oldPhase';
@@ -40,7 +40,7 @@ export function applyMatchChoice(match, profile, seat, input, now = Date.now()) 
   if (previous?.phase === match.phase) return 'alreadyChosen';
 
   // The room's revision check may retry this transition on a fresh snapshot.
-  const { next, messages } = profile.advance(match, seat, input.choice, now);
+  const { next, messages } = profile.advance(match, seat, input.choice, now, automated);
   match.replies[seat] = { phase: match.phase, choice: input.choice };
   for (const { to, text } of messages ?? []) match.notices[to] = text;
   if (next) {
@@ -70,7 +70,7 @@ export function randomMatchChoice(match, profile, seat, now) {
   const choices = promptForSeat(match, seat, profile).choices;
   return applyMatchChoice(match, profile, seat, {
     phase: match.phase, choice: choices[randomIndex(choices.length)].id,
-  }, now);
+  }, now, true);
 }
 
 export function advanceMatchClock(match, profile, now) {

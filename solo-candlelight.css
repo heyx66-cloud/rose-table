@@ -63,9 +63,9 @@ button, input, select { font: inherit; touch-action: manipulation; }
 .night[data-night-view="closed"] .avatar { transition: none; }
 .night .hood-eyes::before, .night .hood-eyes::after { background: #ffd387; box-shadow: 0 0 4px #ffac45; }
 .wick { display: none; position: absolute; left: 9%; bottom: 22%; background: linear-gradient(90deg,#865e40,#e1c497 50%,#6c4831); width: 6px; height: 9px; border-radius: 1px; }
-.night .wick { display: block; }
+.night .wick, [data-remembered="true"] .wick { display: block; }
 .wick::before { content: ''; position: absolute; left: 0; bottom: 100%; width: 6px; height: 9px; opacity: 0; background: linear-gradient(#ff9f40,#fff1b3 68%,#ed9229); border-radius: 80% 15% 65% 45%; box-shadow: 0 0 6px 2px #e7a6539c,0 2px 10px #faac5170; }
-[data-night-visible="true"] .wick::before { opacity: 1; animation: flicker 1.8s ease-in-out infinite alternate; }
+:is([data-night-visible="true"], [data-remembered="true"]) .wick::before { opacity: 1; animation: flicker 1.8s ease-in-out infinite alternate; }
 .seat-signal {
   display: none; position: absolute; left: -4%; bottom: 12%;
   place-items: center; width: 18px; height: 18px; border: 1px solid #e6bb71; border-radius: 50%;

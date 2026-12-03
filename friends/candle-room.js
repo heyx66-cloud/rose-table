@@ -1,6 +1,6 @@
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=gift7';
+} from './table-art/first-person.js?v=table82';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -267,6 +267,8 @@ function paintRoom() {
     const nickname = displayName(seat.nickname) || `${seat.number} 号`;
     seatButton.setAttribute('aria-label', `选择 ${seat.number} 号 · ${nickname}`);
     row.dataset.nightVisible = String(isAwake);
+    const remembered = !board?.night && !board?.nightCue && board?.rememberedSeats?.includes(seat.number);
+    row.dataset.remembered = String(Boolean(remembered));
     row.dataset.signaling = String(isSignaling);
     row.dataset.coin = String(seat.number === board?.coin);
     row.dataset.linked = String(board?.linked.includes(seat.number) || false);
@@ -294,7 +296,7 @@ function paintRoom() {
     if (board?.winner && publicSeat?.role) matchStatus = publicSeat.role;
     const status = !seat.online ? (board && !board.winner ? '托管中' : '暂时离线') : running ? matchStatus : waitingStatus;
     row.querySelector('.seat-status').textContent = [status, !board && offset === 0 && '我'].filter(Boolean).join(' · ');
-    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', seat.number === board?.coin && '持币', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', status].filter(Boolean).join('，'));
+    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', seat.number === board?.coin && '持币', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', remembered && '已认过', status].filter(Boolean).join('，'));
   }
   paintChain(board?.linked);
   clearStarSpace(element('table-stage'));

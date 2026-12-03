@@ -41,6 +41,55 @@ const recognitionSeats = (m, kind = m.step.kind) => kind === 'night'
   ? allSeats(m).filter(i => awake.includes(m.roles[i]))
   : kind === 'darkNight' ? [m.roles.indexOf('dark')] : null;
 
+function nightSight(m, seat, audience) {
+  const eyes = audience?.includes(seat) ? audience : [];
+  const signals = eyes.length && m.step.kind === 'darkNight'
+    ? allSeats(m).filter(i => ['rose', 'bishop'].includes(m.roles[i])) : [];
+  return {eyes, signals};
+}
+
+function rememberSight(m, seat) {
+  const {eyes, signals} = nightSight(m, seat, recognitionSeats(m));
+  const seen = [...eyes, ...signals].filter(i => i !== seat).map(i => i + 1);
+  const previous = m.seenSeats?.[seat] ?? [];
+  if (!seen.some(number => !previous.includes(number))) return false;
+  (m.seenSeats ??= {})[seat] = [...new Set([...previous, ...seen])];
+  return true;
+}
+
+// The reveal log is the ledger across refreshes and mixed-version room workers.
+// It contains only finalized faces, including the attributed crystal 2 rows.
+function publishedBlades(m) {
+  const rounds = m.history.filter(line => /^第 \d+ 轮 · /.test(line));
+  const complete = m.round - (['reveal', 'end'].includes(m.step.kind) ? 0 : 1);
+  if (rounds.length !== complete) return null;
+  let count = 0;
+  for (const [index, line] of rounds.entries()) {
+    const prefix = '第 ' + (index + 1) + ' 轮 · ';
+    if (!line.startsWith(prefix)) return null;
+    for (const entry of line.slice(prefix.length).split('、')) {
+      const face = entry.replace(/^\d+ 号席 · /, '');
+      if (face === '全员跳过') continue;
+      if (!Object.values(cardNames).includes(face)) return null;
+      if (blades.some(kind => cardNames[kind] === face)) count++;
+    }
+  }
+  return count;
+}
+
+function roundSeats(m) {
+  const history = m.playedSeats ?? {};
+  if (!['reveal','end'].includes(m.step.kind) || m.spell === 2) return history;
+  const index = m.history.findIndex(line => line.startsWith('第 ' + m.round + ' 轮 · '));
+  if (index < 0 || history[index] || m.plays.length !== m.hands.length ||
+      !m.plays.every(play => play && Object.hasOwn(play, 'card'))) return history;
+  const seats = allSeats(m).filter(i => m.plays[i].card);
+  const faces = seats.map(i => m.plays[i].card.label).sort();
+  const revealed = [...(m.revealed ?? [])].sort();
+  if (faces.length !== revealed.length || faces.some((face,i) => face !== revealed[i])) return history;
+  return {...history, [index]: seats.map(i => i + 1)};
+}
+
 function tickRose(m, now) {
   if (m.step.kind === 'handoff' && now >= m.step.until) return resolveSpell(m, now);
   if (m.step.kind === 'coin' && m.round === 1 && !m.usedCrystals?.length && m.crystals[m.coin] != null) {
@@ -80,6 +129,7 @@ function createRose(count) {
     crystals: shuffled(Array.from({length:12}, (_, i) => i+1)).slice(0,count),
     round: 1, coin: randomIndex(count), spell: null, saved: 0, killed: 0, roseSafe: false,
     forced: [], linked: [], plays: Array(count).fill(null), history: [], usedCrystals: [], winner: null,
+    seenSeats: {}, playedSeats: {},
     replies: Array(count).fill(null), notices: Array(count).fill(null) };
   m.step = nightPreparation(m, 'night');
   return m;
@@ -183,6 +233,9 @@ function reveal(m) {
   else { m.saved += flowers; m.roseSafe ||= rose; }
   m.revealed = (m.spell === 2 ? cards : shuffled(cards)).map(c => cardNames[c]);
   const names = m.spell === 2 ? played.map(i => seatLabel(i)+' · '+m.plays[i].card.label) : m.revealed;
+  // The crystal 2 history line already pairs seats with faces. All other rounds
+  // keep the sorted set separate from the independently shuffled public faces.
+  if (m.spell !== 2) (m.playedSeats ??= {})[m.history.length] = played.map(i => i + 1).sort((a,b) => a - b);
   m.history.push('第 '+m.round+' 轮 · '+(names.join('、') || '全员跳过'));
   const [saveGoal, killGoal] = boardGoals(m.hands.length);
   let reason;
@@ -220,7 +273,7 @@ function publicSwapTarget(m) {
   }
 }
 
-function advanceRose(m, actor, choice, now) {
+function advanceRose(m, actor, choice, now, automated) {
   const number = Number(choice.split(':')[1]);
   const kind = m.step.kind;
   let next;
@@ -231,9 +284,10 @@ function advanceRose(m, actor, choice, now) {
   } else if (choice === 'ack') {
     if (m.step.kind === 'reveal' && m.spell === 10) m.swappedSeat = publicSwapTarget(m);
     const audience = recognitionSeats(m);
+    if (audience && !automated) rememberSight(m, actor);
     if (!(audience ?? allSeats(m)).every(i => i === actor || m.replies[i]?.phase === m.phase)) return {};
     if (audience) next = finishRecognition(m, now);
-    else { m.round++; next = passCoin(m); }
+    else { m.playedSeats = roundSeats(m); m.round++; next = passCoin(m); }
   } else if (kind === 'coin') {
     m.coinFrom = actor + 1;
     next = beginSpell(m,number,now);
@@ -276,8 +330,7 @@ function advanceRose(m, actor, choice, now) {
 function roseView(m, seat) {
   const seats = allSeats(m);
   const audience = recognitionSeats(m);
-  const eyes = audience?.includes(seat) ? audience : [];
-  const darkSeesSignals = m.step.kind === 'darkNight' && eyes.length > 0;
+  const {eyes, signals} = nightSight(m, seat, audience);
   const [saveGoal,killGoal] = boardGoals(seats.length);
   const night = audience !== null;
   const isRevealed = ['reveal', 'end'].includes(m.step.kind);
@@ -289,7 +342,11 @@ function roseView(m, seat) {
     ...(swapTarget && {swapTarget}),
     ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
-    signals: darkSeesSignals ? seats.filter(i => ['rose','bishop'].includes(m.roles[i])).map(i => i+1) : [],
+    signals: signals.map(i => i + 1),
+    rememberedSeats: m.seenSeats?.[seat] ?? [],
+    playedSeats: roundSeats(m),
+    bladesUsed: publishedBlades(m),
+    bladesTotal: m.roles.reduce((sum, role) => sum + (role === 'double' ? 2 : Number(blades.includes(role))), 0),
     ...(eyes.length && {
       recognitionReady: eyes.filter(i => m.replies[i]?.phase === m.phase).length,
       recognitionTotal: eyes.length,
@@ -318,7 +375,7 @@ function roseView(m, seat) {
     plays:seats.map(i => m.plays[i] ? (m.plays[i].card ? '已盖牌':'跳过') : ''),
     seats:seats.map(i => ({count:m.hands[i].length,crystal:m.crystals[i]!==null, forced:m.forced.includes(i),...(m.winner && {role:cardNames[m.roles[i]]})}))}};
 }
-export const roseProfile = {id:'rose-rc1-v1',actionTime:100_000,create:createRose,advance:advanceRose,tick:tickRose,view:roseView,
+export const roseProfile = {id:'rose-rc1-v1',actionTime:100_000,create:createRose,advance:advanceRose,tick:tickRose,view:roseView,rememberSight,
   restorePrompt(m) {
     if (m.step.kind !== 'target' || m.spell !== 7) return false;
     const prompt = m.step.prompts[m.coin];

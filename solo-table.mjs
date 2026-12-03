@@ -1,5 +1,5 @@
-import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=gift7';
-import { roseProfile } from './rules/rose.mjs?v=rematch2';
+import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=table82';
+import { roseProfile } from './rules/rose.mjs?v=table82';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -84,6 +84,7 @@ export function createSoloTable(count, onChange, saved) {
     if (match.step.deadline <= now && view().prompt) randomMatchChoice(match, roseProfile, 0, now);
     // Acknowledgements from computers can share one frame. A player prompt is never automated.
     while (botTurn(true)) { /* Consume ready/ack prompts. */ }
+    roseProfile.rememberSight(match, 0);
     const own = view();
     onChange(own, snapshot());
     if (stopped) return;

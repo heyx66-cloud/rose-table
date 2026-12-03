@@ -452,7 +452,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 }
 :is(.table-meta, .round-rack) > .table-progress {
   grid-area: auto; grid-column: 1 / -1; justify-self: stretch;
-  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); align-items: stretch;
+  display: grid; grid-template-columns: 1fr 1fr minmax(8px,7%) 1fr 1fr; align-items: stretch;
   gap: 0; padding: 3px 0; margin-inline: auto; width: min(100%, 400px);
   background: linear-gradient(90deg, transparent, #251b15d9 15% 85%, transparent);
   border-block: 1px solid #9e80543b;
@@ -461,7 +461,13 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   display: grid; grid-template-columns: auto auto; justify-content: center;
   align-items: center; gap: 2px 5px; line-height: 1.1; font-size: 12px;
 }
-:is(.table-meta,.round-rack) .bud-row + .bud-row { border-left: 1px solid #b6976945; }
+:is(.table-meta,.round-rack) .bud-row[data-tone="wine"] { grid-column: 4; }
+:is(.table-meta,.round-rack) .bud-row:is([data-tone="ivory"],[data-tone="blade"]) { border-left: 1px solid #b6976945; }
+.round-participants { display: block; color: #f2d6a5; }
+.bud-row[data-tone="blade"] .bud-track { grid-auto-columns: 17px; }
+:is(.table-meta,.round-rack) .bud-row[data-tone="blade"] i { width: 17px; height: 13px; border: 0; background: transparent; rotate: none; }
+.bud-row[data-tone="blade"] svg { display: block; height: 100%; fill: #ba9678; stroke: #dec6ac; stroke-width: .7; }
+.bud-row[data-tone="blade"] .filled svg { fill: #de9e8e; }
 :is(.table-meta,.round-rack) .bud-track { grid-column: 1 / -1; grid-row: 2; justify-self: center; align-items: center; height: 13px; --bud-width: 6px; gap: 3px; }
 :is(.table-meta,.round-rack) .bud-track i { height: 7px; }
 .bud-row[data-tone="rose"] .bud-track { grid-auto-columns: 13px; }

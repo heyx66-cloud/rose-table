@@ -1,7 +1,7 @@
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=gift7';
-import { createSoloTable } from './solo-table.mjs?v=rematch2';
+} from './table-art/first-person.js?v=table82';
+import { createSoloTable } from './solo-table.mjs?v=table82';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -128,6 +128,8 @@ function paintSeats() {
     const played = paintPlay(node, game.playSlots[i], board.seatPlays?.[i], anonymous);
     const seat = board.seats[i];
     node.dataset.nightVisible = String(visible);
+    const remembered = !night && board.rememberedSeats?.includes(number);
+    node.dataset.remembered = String(Boolean(remembered));
     node.dataset.signaling = String(signaling);
     node.dataset.active = String(active && !night);
     node.dataset.selected = String(!night && (linked || board.peekTarget === number));
@@ -138,7 +140,7 @@ function paintSeats() {
     paintSeatChoice(node, number, prompt?.choices, game.selected, game.pending);
     paintSeatClock(node, game.match.timerSeats?.includes(number) ? game.match.deadline : null);
     button.setAttribute('aria-label', [`${number} 号席`, game.names[i], i === 0 && '我的席位', visible && '睁眼',
-      signaling && '示意', !night && number === board.coin && '持币', active && '行动中', linked && '已联结', played, status,
+      signaling && '示意', remembered && '已认过', !night && number === board.coin && '持币', active && '行动中', linked && '已联结', played, status,
       `${seat.count} 张手牌`, seat.crystal ? '有水晶' : '已用水晶'].filter(Boolean).join('，'));
   });
   paintLinks();

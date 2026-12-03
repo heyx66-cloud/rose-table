@@ -92,9 +92,16 @@ export function paintAnnouncement(node, board, names) {
 }
 
 export function roundHistory(board, names) {
-  const entries = (board?.history ?? []).map(text => {
+  const entries = (board?.history ?? []).map((text, index) => {
     const row = document.createElement('li');
-    row.textContent = text;
+    const seats = board.playedSeats?.[index];
+    if (seats?.length) {
+      const split = text.indexOf(' · ');
+      const participants = document.createElement('span');
+      participants.className = 'round-participants';
+      participants.textContent = text.slice(0, split) + ' · 出牌席 ' + seats.join('、') + ' 号';
+      row.append(participants, '公开牌面 · ' + text.slice(split + 3));
+    } else row.textContent = text;
     return row;
   });
   const gift = board?.ghostGift;
@@ -353,15 +360,16 @@ export function paintCrystals(node, board) {
 }
 
 export function paintBudSlots(node, board) {
-  const stamp = board && [board.saved, board.saveGoal, board.killed, board.killGoal, board.roseSafe].join(',');
+  const stamp = board && [board.saved, board.saveGoal, board.killed, board.killGoal, board.roseSafe, board.bladesUsed, board.bladesTotal].join(',');
   if (node.dataset.stamp === stamp) return;
   node.hidden = !board;
   if (!board) { delete node.dataset.stamp; node.replaceChildren(); return; }
   node.dataset.stamp = stamp;
   node.replaceChildren(...[
-    ['献祭', board.saved, board.saveGoal, 'ivory'],
     ['白蔷薇', Number(board.roseSafe), 1, 'rose'],
+    ['献祭', board.saved, board.saveGoal, 'ivory'],
     ['死亡', board.killed, board.killGoal, 'wine'],
+    ['用刀', board.bladesUsed, board.bladesTotal, 'blade'],
   ].map(([label, count, goal, tone]) => {
     const row = document.createElement('div');
     row.className = 'bud-row';
@@ -371,7 +379,7 @@ export function paintBudSlots(node, board) {
     const track = document.createElement('span');
     track.className = 'bud-track';
     track.setAttribute('aria-hidden', 'true');
-    for (let index = 0; index < goal; index++) {
+    for (let index = 0; index < (tone === 'blade' ? 1 : goal); index++) {
       const slot = document.createElement('i');
       slot.classList.toggle('filled', index < count);
       if (tone === 'rose') {
@@ -385,10 +393,18 @@ export function paintBudSlots(node, board) {
         }
         slot.append(svg);
       }
+      if (tone === 'blade') {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 18');
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', 'M2 15 7 9 10 12 5 17Z M7 8 9 6 12 10 10 12Z M10 6 22 1Q21 7 13 10Z');
+        svg.append(path);
+        slot.append(svg);
+      }
       track.append(slot);
     }
     const counter = document.createElement('strong');
-    counter.textContent = `${count}/${goal}`;
+    counter.textContent = `${count ?? '—'}/${goal ?? '—'}`;
     row.append(text, track, counter);
     return row;
   }));
