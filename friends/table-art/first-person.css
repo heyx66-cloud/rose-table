@@ -427,6 +427,9 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 }
 #held-crystal { font: 500 .88rem/1.45 system-ui, sans-serif; color: #eed5ad; overflow-wrap: anywhere; }
 .first-person :is(.traytop, .hand-heading) > button { grid-column: 3; min-height: 44px; white-space: nowrap; }
+@media (max-width: 360px) and (max-height: 650px), (orientation: landscape) and (max-height: 350px) {
+  .room:not(.has-match) { padding-block-start: 2px; }
+}
 .room.has-match { animation: none; }
 #swap-announcement {
   position: relative; margin: 4px 0; padding: .36em .72em; border-radius: 3px 6px 4px 3px;
