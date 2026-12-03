@@ -91,6 +91,13 @@ function roundSeats(m) {
 }
 
 function tickRose(m, now) {
+  // Preserve the deadline in saved first-round cues from the earlier rule.
+  if (m.step.kind === 'openingCue') {
+    if (now >= m.step.until) return resolveSpell(m, now);
+    const {duration, ...step} = m.step;
+    return {...step, kind:'coinCue'};
+  }
+  if (m.step.kind === 'openingSync') return coinCue(m, now);
   if (m.step.kind === 'coinSync' && (!m.step.waiting.length || now >= m.step.until)) return coinCue(m, now);
   if (m.step.kind === 'handoff') return coinCue(m, now);
   if (m.step.kind === 'coinCue' && now >= m.step.until) return resolveSpell(m, now);
@@ -350,7 +357,7 @@ function roseView(m, seat) {
     ...(m.round === 1 && m.spell && !isRevealed && !m.plays.some(play => play?.card) && {openingCoin:true}),
     ...(['coinSync', 'coinCue'].includes(m.step.kind) && {coinCue:true}),
     ...(m.step.kind === 'coinCue' && {coinUntil:m.step.until}),
-    ...(m.step.kind === 'coinSync' && m.step.waiting.includes(seat) && {coinReceipt:true}),
+    ...(m.step.kind === 'coinSync' && m.step.waiting.some(key => key === seat || String(key).startsWith(seat + '/')) && {coinReceipt:true}),
     ...(inspection && {inspection, ...(seat === m.peekTarget && {myHandInspected:true})}),
     ...(m.coinFrom && !isRevealed && !m.plays.some(play => play?.card) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),

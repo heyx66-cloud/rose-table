@@ -1,6 +1,6 @@
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=openingcue1';
+} from './table-art/first-person.js?v=roundcoin2';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -29,7 +29,16 @@ let actionPending = false;
 let actionFailure;
 let timer;
 let paintedCue;
-const cueClient = crypto.randomUUID();
+const cueClient = (() => {
+  const id = crypto.randomUUID();
+  try {
+    const key = 'br.cue-screen.v1';
+    const previous = sessionStorage.getItem(key);
+    if (previous && performance.getEntriesByType('navigation')[0]?.type === 'reload') return previous;
+    sessionStorage.setItem(key, id);
+  } catch { /* An ephemeral screen expires with its heartbeat. */ }
+  return id;
+})();
 const copiedTimers = new WeakMap();
 let paintedMatch;
 let selectedPlay;
@@ -100,7 +109,7 @@ function roomURL(code) {
 async function request(path, bearer, payload = {}) {
   if (roomCode && bearer === token && path.startsWith('/' + roomCode + '/')) {
     payload = {...payload, cueClient, cueScreen:!document.hidden, cueGame:view?.game, cuePhase:view?.match?.phase ?? 0,
-      cueRead:Boolean(paintedCue && paintedCue.cueGame === view?.game && paintedCue.cuePhase === view?.match?.phase)};
+      cueRead:Boolean(paintedCue && paintedCue.room === roomCode && paintedCue.cueGame === view?.game && paintedCue.cuePhase === view?.match?.phase)};
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
@@ -589,13 +598,14 @@ function accept(next) {
       }
     }
   } else paintRoom();
-  if (!next.match?.board?.coinReceipt) paintedCue = undefined;
-  else if (!paintedCue && !document.hidden) {
+  if (paintedCue?.room !== next.room || paintedCue?.cueGame !== next.game || paintedCue?.cuePhase !== next.match?.phase ||
+      !next.match?.board?.coinReceipt) paintedCue = undefined;
+  if (next.match?.board?.coinReceipt && !paintedCue && !document.hidden) {
     const {game, room, match:{phase}} = next;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (document.hidden || view?.room !== room || view.game !== game ||
           view.match?.phase !== phase || !view.match.board.coinReceipt || paintedCue) return;
-      paintedCue = {cueGame:game, cuePhase:phase};
+      paintedCue = {room, cueGame:game, cuePhase:phase};
       schedulePoll(0);
     }));
   }

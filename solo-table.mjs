@@ -1,5 +1,5 @@
 import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=perspective1';
-import { roseProfile } from './rules/rose.mjs?v=openingcue1';
+import { roseProfile } from './rules/rose.mjs?v=roundcoin2';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -85,7 +85,7 @@ export function createSoloTable(count, onChange, saved) {
     // Acknowledgements from computers can share one frame. A player prompt is never automated.
     while (botTurn(true)) { /* Consume ready/ack prompts. */ }
     roseProfile.rememberSight(match, 0);
-    if (match.step !== lastStep && match.step.kind === 'coinCue') match.step.awaitPaint = true;
+    if (match.step !== lastStep && match.step.kind === 'coinCue' && match.step.duration) match.step.awaitPaint = true;
     lastStep = match.step;
     const own = view();
     onChange(own, snapshot());
