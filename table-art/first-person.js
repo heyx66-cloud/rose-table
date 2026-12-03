@@ -12,7 +12,7 @@ export const crystalEffects = [
 ];
 export function paintHeldCrystal(node, number) {
   const effect = crystalEffects[number - 1];
-  const text = effect ? number + '号 · ' + effect : '';
+  const text = effect ? '技能' + number + '：' + effect : '';
   if (node.textContent !== text) node.textContent = text;
   node.hidden = !text;
 }
@@ -37,14 +37,15 @@ export function displayName(name) {
   return name.replaceAll('_', '').trim();
 }
 
-export function paintSeatName(label, nickname, seat) {
-  const gem = seat?.crystal ? '◇' : '';
+export function paintSeatName(label, nickname, seat, own) {
+  const held = Boolean(seat?.crystal && !own);
   const count = seat ? '（' + seat.count + '）' : '';
   const [marker, name, remaining] = label.children;
-  if (marker.textContent !== gem) marker.textContent = gem;
+  if (marker.hidden === held) marker.hidden = !held;
+  label.classList.toggle('long-name', Array.from(nickname).length > 6);
   if (name.textContent !== nickname) name.textContent = nickname;
   if (remaining.textContent !== count) remaining.textContent = count;
-  label.title = [gem, nickname + count].filter(Boolean).join(' ');
+  label.title = nickname + count + (held ? ' · 持有水晶' : '');
 }
 
 function seatName(seat, names) {
@@ -140,13 +141,16 @@ function announcementParts(match, me, names) {
     return [...from, ' 将 1 张幽魂交给了 ', gift.to, '。'];
   }
   if (b.inspection) {
+    if (b.myHandInspected) return b.inspectedFace ? [actor, '看过了你的『' + b.inspectedFace + '』。'] : [];
+    if (actor === me && b.inspection === 'returned' && b.inspectedSeat) {
+      return [...from, ' 已将「' + b.inspectedFace + '」归还给 ', b.inspectedSeat, '。'];
+    }
     if (actor === me && b.peekTarget) {
       return [...from, ' 正在抽看 ', b.peekTarget,
         b.peekCard ? ' 的手牌，抽到「' + b.peekCard + '」，请归还。' : ' 的手牌，请抽一张。'];
     }
     const verb = {selected:'准备抽看', drawn:'正在查看', returned:'已看完并归还'}[b.inspection];
-    return b.myHandInspected ? [actor, ' ' + verb + '你（', me, '）的一张手牌。']
-      : [...from, ' ' + verb + '一张手牌。'];
+    return [...from, ' ' + verb + '一张手牌。'];
   }
   if ((b.spell === 3 || b.spell === 4) && played) {
     const neighbor = (actor - 1 + (b.spell === 3 ? -1 : 1) + played.length) % played.length + 1;
@@ -182,10 +186,10 @@ function announcementParts(match, me, names) {
 }
 
 const announcements = new WeakMap();
-export function paintAnnouncement(node, match, names, me) {
+export function paintAnnouncement(node, match, names, me, gameKey) {
   const parts = announcementParts(match, me, names);
   const text = parts.map(part => typeof part === 'number' ? seatName(part, names) : part).join('');
-  const key = JSON.stringify([match?.board?.round, text]);
+  const key = JSON.stringify([gameKey, match?.board?.round, text]);
   const prior = announcements.get(node);
   if (prior?.key === key) {
     if (match?.prompt && prior.finish) prior.finish();
@@ -194,6 +198,17 @@ export function paintAnnouncement(node, match, names, me) {
   if (prior) cancelAnimationFrame(prior.frame);
   const state = {key, frame:0};
   announcements.set(node, state);
+  const privateReceipt = match?.board?.myHandInspected && match.board.inspectedFace;
+  let replay = false;
+  if (privateReceipt) {
+    const receiptKey = 'rose.inspection.' + JSON.stringify([gameKey, me]);
+    const round = String(match.board.round);
+    try {
+      replay = localStorage.getItem(receiptKey) === round;
+      if (!replay) localStorage.setItem(receiptKey, round);
+    } catch { /* The persistent message still renders without storage. */ }
+  }
+  node.setAttribute('aria-live', replay ? 'off' : 'polite');
   node.hidden = !text;
   node.replaceChildren();
   if (!text) return false;
@@ -223,7 +238,7 @@ export function paintAnnouncement(node, match, names, me) {
     }
   }
   state.finish = () => { cancelAnimationFrame(state.frame); show(Infinity); state.finish = null; };
-  if (match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
+  if (privateReceipt || match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
   else {
     const started = performance.now();
     const interval = Math.min(20, 240 / text.length);

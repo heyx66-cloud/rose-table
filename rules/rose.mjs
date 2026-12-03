@@ -348,8 +348,6 @@ function roseView(m, seat) {
   const isRevealed = ['reveal', 'end'].includes(m.step.kind);
   const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
-  // The selected player can know that their hand was inspected. Only the
-  // holder receives the target number and the private face for the draw.
   const inspection = m.spell === 11 && Number.isInteger(m.peekTarget) &&
     (['draw','return'].includes(m.step.kind) || showPlays && m.peekCard)
     ? (m.step.kind === 'draw' ? 'selected' : m.step.kind === 'return' ? 'drawn' : 'returned') : null;
@@ -376,6 +374,8 @@ function roseView(m, seat) {
     ...(m.step.kind === 'nightCue' && {nightCue:true}),
     ...(m.step.kind === 'crystalCue' && {crystalCue:true}),
     ...(['draw','return'].includes(m.step.kind) && seat === m.coin && {peekTarget:m.peekTarget+1}),
+    ...(inspection === 'returned' && seat === m.coin && {inspectedSeat:m.peekTarget+1}),
+    ...(inspection && inspection !== 'selected' && (seat === m.peekTarget || seat === m.coin) && {inspectedFace:m.peekCard}),
     ...(m.step.kind === 'return' && seat === m.coin && {peekCard:m.peekCard}),
     ...(isRevealed && {revealed:m.revealed}),
     ...(isRevealed && m.spell === 2 && {

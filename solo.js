@@ -1,8 +1,8 @@
 import { createSeatResult } from './table-art/seat-result.js?v=1';
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=roundcoin2';
-import { createSoloTable } from './solo-table.mjs?v=roundcoin2';
+} from './table-art/first-person.js?v=crystalB1';
+import { createSoloTable } from './solo-table.mjs?v=crystalB1';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -76,6 +76,7 @@ function makeSeat(index, count) {
 
 function positionAtSeat(node, index, count, radiusX, radiusY, centerY) {
   const angle = index * 2 * Math.PI / count;
+  node.classList.toggle('clock-inside', Math.sin(angle) < -.65);
   node.style.left = `${50 - radiusX * Math.sin(angle)}%`;
   node.style.top = `${centerY + radiusY * Math.cos(angle)}%`;
 }
@@ -124,7 +125,7 @@ function paintSeats() {
     const active = number === turn && !board.winner;
     const played = paintPlay(node, game.playSlots[i], board.seatPlays?.[i], anonymous);
     const seat = board.seats[i];
-    paintSeatName(node.querySelector('.seat-name'), game.names[i], seat);
+    paintSeatName(node.querySelector('.seat-name'), game.names[i], seat, i === 0);
     node.dataset.nightVisible = String(visible);
     const remembered = !night && board.rememberedSeats?.includes(number);
     node.dataset.remembered = String(Boolean(remembered));
@@ -236,7 +237,7 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
-  const hasAnnouncement = paintAnnouncement($('swap-announcement'), game.match, game.names, 1);
+  const hasAnnouncement = paintAnnouncement($('swap-announcement'), game.match, game.names, 1, game.resultId);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
   paintHeldCrystal($('held-crystal'), board.crystal);

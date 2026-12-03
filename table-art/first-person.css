@@ -204,11 +204,24 @@
 .first-person [data-active="true"] .coven-portrait { filter: brightness(1.22); }
 .first-person [data-active="true"] .seat-plaque { background: #f1dcc1; outline: 1px solid #eaddc8; outline-offset: 2px; }
 .first-person [data-active="true"] .seat-name { color: #ffe1a7; }
-.seat-name { display: inline-flex; align-items: baseline; justify-content: center; }
-.seat-gem, .seat-count { flex: none; }
-.seat-gem:not(:empty) { color: #efd19f; margin-inline-end: .12em; }
-.seat-nickname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.first-person .seat-name { width: max-content; max-width: clamp(60px, 17.8vw, 82px); padding-inline: 0; }
+.first-person .seat-name, .room .seat-name {
+  display: block; justify-self: center; width: max-content; max-width: clamp(58px, 16vw, 80px);
+  padding-inline: 0; overflow: visible; text-overflow: clip; white-space: normal;
+  overflow-wrap: anywhere; text-align: center; line-height: 1.14;
+}
+.seat-nickname { white-space: pre-wrap; overflow-wrap: anywhere; }
+.seat-count { display: inline-block; white-space: nowrap; }
+.seat-gem:not([hidden]), #held-crystal:not([hidden])::before {
+  content: ''; display: inline-block; vertical-align: .015em;
+  width: .76em; height: .93em; margin-inline-end: .19em;
+  clip-path: polygon(50% 0, 90% 27%, 96% 59%, 50% 100%, 4% 59%, 10% 27%);
+  background: conic-gradient(from -24deg at 43% 47%, #fff1cb 0 56deg, #e7a35e 56deg 147deg, #99511e 147deg 209deg, #ffce84 209deg 290deg, #fff0b3 290deg);
+}
+.first-person .viewer-slot .seat-name { max-width: 100%; }
+.first-person .hand-dock:has(.viewer-slot .long-name) {
+  --name-column: max(var(--viewer-width), min(22vw, 84px));
+  grid-template-columns: var(--name-column) minmax(0, 1fr) var(--name-column);
+}
 .first-person .seat-count { font-size: .85em; font-variant-numeric: tabular-nums; }
 @media (orientation: landscape) and (max-height: 540px) {
   .game .table-stage:has(#arena[data-ended='true']) { --star-space: 9px; }
@@ -254,6 +267,7 @@
   padding: 1px 3px; border: 1px solid #b9ab91; border-radius: 4px;
   background: #241f22; color: #fff5d9; white-space: nowrap; font: 700 10px/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
+#seats .clock-inside .seat-clock { left: auto; right: calc(50% + var(--table-portrait-width) / 2 - 3px); }
 .first-person .viewer-slot .seat-clock { top: -8px; left: calc(50% + var(--table-portrait-width) * .35); }
 .first-person .hand-dock .viewer-slot { padding-block-start: clamp(19px, calc(var(--viewer-width) * .5), 30px); }
 
@@ -484,14 +498,21 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 }
 
 @font-face {
-  font-family: 'Rose Table Fraktur Han';
-  src: url('./role-fraktur-han.woff2') format('woff2');
-  font-weight: 650;
+  font-family: 'ZCOOL XiaoWei';
+  src: url('./zcool-xiaowei-role.woff2') format('woff2');
+  font-weight: 400;
   font-display: swap;
 }
 :is(.hand-heading, .traytop) > :is(#my-role, #role) {
-  font-family: 'Rose Table Fraktur Han', serif;
-  font-weight: 650;
+  font-family: 'ZCOOL XiaoWei', serif;
+  font-weight: 400;
   font-size: clamp(18px, 4.6vw, 22px);
   line-height: 1.15;
 }
+
+@media (max-width: 720px) {
+  #arena:has(#seats .long-name) { min-height: 470px; }
+  #arena[data-dense="true"]:has(#seats .long-name) { min-height: 640px; }
+}
+
+.game:has(#next[data-choice="ready"]) .hand-dock .viewer-slot { padding-block-start: 0; }

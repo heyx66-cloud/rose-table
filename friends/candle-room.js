@@ -1,7 +1,7 @@
 import { createSeatResult } from './table-art/seat-result.js?v=1';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=roundcoin2';
+} from './table-art/first-person.js?v=crystalB1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -242,7 +242,7 @@ function paintRoom() {
   setMessage('player-status', aborted ? '' : board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
-  paintAnnouncement(element('swap-announcement'), view.match, view.seats.map(seat => seat.nickname), own.number);
+  paintAnnouncement(element('swap-announcement'), view.match, view.seats.map(seat => seat.nickname), own.number, roomCode + '/' + view.game);
   element('round-rack').hidden = !board;
   setMessage('live-round', board ? `第 ${board.round} / ${board.seats.length} 轮` : '');
   setMessage('night-indicator', nightStatus(board));
@@ -316,7 +316,7 @@ function paintRoom() {
       row.style.top = `${denseTableRows[count]?.[offset] ?? 49 + 38 * Math.cos(angle)}%`;
     }
     const publicSeat = board?.seats?.[seat.number - 1];
-    paintSeatName(row.querySelector('.seat-name'), nickname, publicSeat);
+    paintSeatName(row.querySelector('.seat-name'), nickname, publicSeat, seat.number === own.number);
     const active = seat.number === view.match?.turn;
     row.dataset.active = String(active);
     const waitingStatus = seat.ready ? '已准备' : seat.number === 1 ? '房主' : '未准备';
