@@ -28,6 +28,7 @@ let paintedClockOffset = 0;
 let actionPending = false;
 let actionFailure;
 let timer;
+let paintedCue;
 const copiedTimers = new WeakMap();
 let paintedMatch;
 let selectedPlay;
@@ -96,6 +97,9 @@ function roomURL(code) {
 }
 
 async function request(path, bearer, payload = {}) {
+  if (roomCode && bearer === token && path.startsWith('/' + roomCode + '/')) {
+    payload = {...payload, cueScreen:!document.hidden, ...paintedCue};
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
   let response;
@@ -583,6 +587,16 @@ function accept(next) {
       }
     }
   } else paintRoom();
+  if (!next.match?.board?.openingReceipt) paintedCue = undefined;
+  else if (!paintedCue && !document.hidden) {
+    const {game, room, match:{phase}} = next;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.hidden || view?.room !== room || view.game !== game ||
+          view.match?.phase !== phase || !view.match.board.openingReceipt || paintedCue) return;
+      paintedCue = {cueGame:game, cuePhase:phase};
+      schedulePoll(0);
+    }));
+  }
   paintActionFailure();
 }
 
@@ -801,7 +815,7 @@ window.addEventListener('offline', () => {
   connected = false;
   if (view) paintRoom();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || view?.match?.board?.openingCue) schedulePoll(0); });
 
 const resumedLeave = roomCode && pendingLeave();
 if (resumedLeave && element('leave-dialog') && (token = resumedLeave.token) && token === readKey(seatKey(roomCode))) {
