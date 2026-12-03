@@ -166,6 +166,15 @@ function paintRoom() {
   element('room-label').textContent = roomCode;
   element('seat-count').textContent = `${count} / 10`;
   const running = Boolean(view.match || view.matchUnavailable);
+  const aborted = Boolean(view.match?.aborted);
+  document.querySelector('.room-heading h1').textContent = aborted ? '对局已中止' : '私密房间';
+  element('copy-button').hidden = aborted;
+  if (aborted) {
+    element('invite-field').hidden = true;
+    element('room-label').after(element('match-notice'));
+  } else if (!element('match-private').contains(element('match-notice'))) {
+    element('match-prompt').before(element('match-notice'));
+  }
   const board = view.match?.board;
   element('shell').classList.toggle('night', Boolean(board?.night || board?.nightCue));
   element('room').classList.toggle('ritual', Boolean(board));
@@ -178,7 +187,7 @@ function paintRoom() {
     ? '退出后将返回首页。' : running ? '退出后，全桌对局会立即中止。'
     : '退出后将释放你的座位。如果此时已经开局，全桌对局会立即中止。';
   const unavailable = view.matchUnavailable ? '对局暂不可用' : '';
-  setMessage('player-status', board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
+  setMessage('player-status', aborted ? '' : board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
   setMessage('live-round', board ? `第 ${board.round} 轮` : '');
@@ -434,7 +443,7 @@ function bindCardGesture(button, choice) {
 function paintMatch() {
   const match = view?.match;
   const panel = element('match-private');
-  panel.hidden = !match;
+  panel.hidden = !match || Boolean(match.aborted);
   if (selectionPhase !== match?.phase || !match?.prompt) {
     selectedPlay = undefined;
     selectedSeat = undefined;
