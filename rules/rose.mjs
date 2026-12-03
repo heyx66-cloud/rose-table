@@ -125,7 +125,7 @@ function createRose(count) {
   const great = Math.floor((count - 5) / 2);
   const roles = shuffled(['rose', 'bishop', 'double', 'dark', ...Array(great).fill('great'), ...Array(count - 4 - great).fill('believer')]);
   const m = { profile: 'rose-rc1-v1', phase: 1, roles,
-    hands: roles.map(role => ['believer',role,'ghost'].map(card)),
+    hands: roles.map(role => shuffled(['believer', role, 'ghost'].map(card))),
     crystals: shuffled(Array.from({length:12}, (_, i) => i+1)).slice(0,count),
     round: 1, coin: randomIndex(count), spell: null, saved: 0, killed: 0, roseSafe: false,
     forced: [], linked: [], plays: Array(count).fill(null), history: [], usedCrystals: [], winner: null,
