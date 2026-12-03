@@ -392,3 +392,10 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 :is(.table-meta,.round-rack) .bud-track i { height: 7px; }
 .bud-row[data-tone="rose"] .bud-track { grid-auto-columns: 13px; }
 :is(.table-meta,.round-rack) .bud-row[data-tone="rose"] i { height: 13px; }
+
+.table-hud .coin-transfer {
+  position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: 95%; margin: 0; padding: .42em .72em;
+  border: 1px solid #a78351; border-radius: .55em; background: #2c2015f5;
+  color: #ffedc7; text-align: center; font: 600 clamp(12px, 3vw, 15px)/1.4 system-ui, sans-serif;
+}

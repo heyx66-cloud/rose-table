@@ -6,6 +6,7 @@ const buds = ['bishop', 'believer'];
 const awake = ['rose', 'bishop', 'double', 'great'];
 const NIGHT_CUE_MS = 3600;
 const MOON_REVEAL_MS = 1850;
+const HANDOFF_MS = 3200;
 // Printed board targets in seat-count order: sacrifices, deaths.
 function boardGoals(count) {
   return [[3, 4], [4, 4], [4, 6], [5, 6], [5, 7], [6, 7]][count - 5];
@@ -41,6 +42,7 @@ const recognitionSeats = (m, kind = m.step.kind) => kind === 'night'
   : kind === 'darkNight' ? [m.roles.indexOf('dark')] : null;
 
 function tickRose(m, now) {
+  if (m.step.kind === 'handoff' && now >= m.step.until) return resolveSpell(m, now);
   if (m.step.kind === 'coin' && m.round === 1 && !m.usedCrystals?.length && m.crystals[m.coin] != null) {
     return beginSpell(m, m.coin, now);
   }
@@ -84,6 +86,7 @@ function createRose(count) {
 }
 
 function passCoin(m) {
+  delete m.coinFrom;
   delete m.swappedSeat;
   m.usedCrystals ??= m.spell ? [m.spell] : [];
   m.spell = null;
@@ -102,6 +105,13 @@ function beginSpell(m, target, now) {
   m.spell = m.crystals[target];
   (m.usedCrystals ??= []).push(m.spell);
   m.crystals[target] = null;
+  if (m.coinFrom && m.spell !== 9) {
+    return {kind:'handoff', label:'硬币已交接', prompts:allSeats(m).map(() => null), duration:HANDOFF_MS, until:now + HANDOFF_MS};
+  }
+  return resolveSpell(m, now);
+}
+function resolveSpell(m, now) {
+  const target = m.coin;
   const seats = allSeats(m);
   const count = seats.length;
   m.order = seats.map(i => (i + target + (m.spell === 6 ? 1 : 0)) % count);
@@ -132,7 +142,10 @@ function beginSpell(m, target, now) {
       break;
     case 7: return chooseSeat(m,'target',label,target,'选择自己或其他席位获得一张幽魂。',seats);
     case 8: m.forced = [left,right]; break;
-    case 9: return {kind:'crystalCue', label, prompts:seats.map(() => null), duration:MOON_REVEAL_MS, until:now + MOON_REVEAL_MS};
+    case 9: {
+      const duration = m.coinFrom ? HANDOFF_MS : MOON_REVEAL_MS;
+      return {kind:'crystalCue', label, prompts:seats.map(() => null), duration, until:now + duration};
+    }
   }
   return playStep(m);
 }
@@ -221,7 +234,10 @@ function advanceRose(m, actor, choice, now) {
     if (!(audience ?? allSeats(m)).every(i => i === actor || m.replies[i]?.phase === m.phase)) return {};
     if (audience) next = finishRecognition(m, now);
     else { m.round++; next = passCoin(m); }
-  } else if (kind === 'coin') next = beginSpell(m,number,now);
+  } else if (kind === 'coin') {
+    m.coinFrom = actor + 1;
+    next = beginSpell(m,number,now);
+  }
   else if (kind === 'linkFirst') {
     m.linked = [number];
     next = chooseSeat(m,'linkSecond','联结',actor,'选择另一位联结对象。',allSeats(m).filter(i => i!==number && m.hands[i].length));
@@ -268,6 +284,7 @@ function roseView(m, seat) {
   const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
+    ...(m.coinFrom && ['handoff','target','linkFirst','linkSecond','draw','return','crystalCue'].includes(m.step.kind) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),
     ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),

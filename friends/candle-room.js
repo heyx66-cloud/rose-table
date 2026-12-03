@@ -21,6 +21,7 @@ let token;
 let joinMode = Boolean(roomCode);
 let connected = false;
 let leaving = false;
+let leaveGame;
 let polling = false;
 let clockOffset = 0;
 let actionPending = false;
@@ -189,6 +190,12 @@ function paintRoom() {
     element('match-prompt').before(element('match-notice'));
   }
   const board = view.match?.board;
+  if (element('coin-transfer')) setMessage('coin-transfer', board?.coinFrom ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家` : '');
+  const rematch = element('rematch-button');
+  if (rematch) {
+    rematch.hidden = !view.canRematch;
+    rematch.disabled = actionPending || !connected;
+  }
   element('shell').classList.toggle('night', Boolean(board?.night || board?.nightCue));
   element('room').classList.toggle('ritual', Boolean(board));
   element('room').classList.toggle('first-person', Boolean(board));
@@ -218,6 +225,7 @@ function paintRoom() {
   const start = element('start-button');
   start.hidden = !Object.hasOwn(view, 'canStart') || own.number !== 1 || running;
   start.disabled = !view.canStart || actionPending || !connected;
+  start.textContent = view.startCount < count ? `${view.startCount} 人开局` : '开局';
   element('room').classList.toggle('has-match', Boolean(view.match));
   paintMatch();
   const connection = element('connection');
@@ -524,7 +532,7 @@ function paintActionFailure() {
   if (actionFailure && view) {
     const { operation, payload } = actionFailure;
     const { match, matchUnavailable } = view;
-    const resolved = matchUnavailable ||
+    const resolved = matchUnavailable || view.game !== payload.game ||
       (operation === 'start' && match) ||
       (operation === 'ready' && (match || view.self.readyRevision !== payload.revision)) ||
       (operation === 'action' && (!match || match.phase !== payload.phase || !match.prompt));
@@ -535,6 +543,13 @@ function paintActionFailure() {
 
 function accept(next) {
   if (view && next.revision < view.revision) return;
+  if (view && next.game !== view.game) {
+    selectedPlay = selectedSeat = selectionPhase = paintedMatch = undefined;
+    element('match-history').open = false;
+    element('spell-guide').hidden = true;
+    element('my-crystal').setAttribute('aria-expanded', 'false');
+    if (!leaving && element('leave-dialog').open) element('leave-dialog').close();
+  }
   view = next;
   connected = true;
   paintRoom();
@@ -635,6 +650,7 @@ element('entry-form').addEventListener('submit', async event => {
 async function submitRoom(operation, payload) {
   if (leaving || actionPending || !view || !connected) return;
   actionPending = true;
+  payload = {...payload, game:view.game};
   actionFailure = undefined;
   paintActionFailure();
   paintRoom();
@@ -655,11 +671,19 @@ function clearSeat() {
     localStorage.removeItem(seatKey(roomCode));
     if (readKey(lastRoomKey) === roomCode) localStorage.removeItem(lastRoomKey);
   }
-  if (readKey(leaveKey(roomCode)) === token) localStorage.removeItem(leaveKey(roomCode));
+  if (pendingLeave()?.token === token) localStorage.removeItem(leaveKey(roomCode));
   if (readKey(createKey) === token) localStorage.removeItem(createKey);
 }
 
+function pendingLeave() {
+  const saved = readKey(leaveKey(roomCode));
+  if (!saved) return null;
+  if (/^[a-f0-9]{64}$/.test(saved)) return {token:saved, game:1};
+  try { return JSON.parse(saved); } catch { return null; }
+}
+
 function openLeave() {
+  leaveGame = view?.game ?? 1;
   const dialog = element('leave-dialog');
   if (!dialog.open) dialog.showModal();
 }
@@ -673,8 +697,8 @@ async function leaveRoom() {
   clearTimeout(timer);
   setMessage('leave-error');
   try {
-    if (readKey(seatKey(roomCode)) === token) storeSeatToken(leaveKey(roomCode), token);
-    try { await request(`/${roomCode}/leave`, token); }
+    if (readKey(seatKey(roomCode)) === token) storeSeatToken(leaveKey(roomCode), JSON.stringify({token, game:leaveGame}));
+    try { await request(`/${roomCode}/leave`, token, {game:leaveGame}); }
     catch (error) {
       if (error.status === 404 && error.code === 'notFound') {
         // An older endpoint also returns 404 for the unknown leave route. Confirm the room itself is gone.
@@ -687,6 +711,12 @@ async function leaveRoom() {
     home.hash = privateCardFragment();
     location.replace(home);
   } catch (error) {
+    if (error.code === 'oldGame') {
+      const saved = pendingLeave();
+      if (saved?.token === token && saved.game === leaveGame) localStorage.removeItem(leaveKey(roomCode));
+      location.reload();
+      return;
+    }
     setMessage('leave-error', error.message);
     confirm.textContent = '重试退出';
     confirm.disabled = false;
@@ -705,8 +735,12 @@ element('ready-button').addEventListener('click', () => {
   submitRoom('ready', { ready: !view.seats[view.self.number - 1].ready, revision: view.self.readyRevision });
 });
 
+element('rematch-button')?.addEventListener('click', () => {
+  if (view?.canRematch) submitRoom('rematch', {});
+});
+
 element('start-button').addEventListener('click', () => {
-  if (view?.canStart) submitRoom('start', { seats: view.seats.length });
+  if (view?.canStart) submitRoom('start', { seats: view.seats.length, startCount:view.startCount });
 });
 
 element('copy-button').addEventListener('click', async () => {
@@ -734,9 +768,11 @@ window.addEventListener('offline', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedulePoll(0); });
 
-if (roomCode && element('leave-dialog') && (token = readKey(leaveKey(roomCode))) && token === readKey(seatKey(roomCode))) {
+const resumedLeave = roomCode && pendingLeave();
+if (resumedLeave && element('leave-dialog') && (token = resumedLeave.token) && token === readKey(seatKey(roomCode))) {
   element('leave-warning').textContent = '正在完成上次确认的退出。';
   openLeave();
+  leaveGame = resumedLeave.game;
   await leaveRoom();
 } else if (roomCode && (token = readKey(seatKey(roomCode)))) {
   element('loading').hidden = false;

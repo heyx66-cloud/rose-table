@@ -1,7 +1,7 @@
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
 } from './table-art/first-person.js?v=gift7';
-import { createSoloTable } from './solo-table.mjs?v=gift7';
+import { createSoloTable } from './solo-table.mjs?v=rematch1';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -243,6 +243,11 @@ function render() {
   paintBudSlots($('score'), board);
   paintCrystals($('crystal-trail'), board);
   const nightHint = $('night-indicator');
+  const transfer = $('coin-transfer');
+  if (transfer) {
+    transfer.textContent = board.coinFrom ? `${board.coinFrom}号玩家把硬币传给${board.coin}号玩家` : '';
+    transfer.hidden = !board.coinFrom;
+  }
   nightHint.textContent = nightStatus(board);
   nightHint.hidden = !nightHint.textContent;
   nightHint.classList.toggle('is-cue', Boolean(board.nightCue));
