@@ -435,7 +435,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   color: #322419; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere;
 }
 #swap-announcement [aria-hidden="true"], #swap-announcement [aria-hidden="true"] > * { color: inherit; }
-#swap-announcement .event-player { font-weight: 750; }
+#swap-announcement .event-player { font-family: inherit; font-weight: 750; }
 .announcement-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Reserve the middle of the table for the public reveal, including the seat labels on crystal 2. */

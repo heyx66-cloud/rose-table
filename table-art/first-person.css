@@ -211,7 +211,10 @@
 .first-person .seat-name { width: max-content; max-width: clamp(60px, 17.8vw, 82px); padding-inline: 0; }
 .first-person .seat-count { font-size: .85em; font-variant-numeric: tabular-nums; }
 @media (orientation: portrait) and (max-height: 620px) {
-  .game:has(#next[data-choice='ready']) #arena { height: clamp(170px, calc(100svh - 385px), 225px); }
+  .game:has(#next[data-choice='ready']) #arena { height: clamp(207px, calc(100svh - 353px), 225px); }
+  .game:has(#next[data-choice='ready']) .table-stage { --star-space: 12px; }
+  .game:has(#next[data-choice='ready']) .table-meta { height: auto; }
+  .game:has(#next[data-choice='ready']) .top { padding-block-start: max(2px, env(safe-area-inset-top)); }
 }
 @media (max-width: 360px), (orientation: landscape) and (max-height: 360px) {
   .first-person .seat .seat-name { font-size: .67rem; max-width: 60px; }
@@ -403,7 +406,7 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   color: #322419; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere;
 }
 #swap-announcement [aria-hidden="true"], #swap-announcement [aria-hidden="true"] > * { color: inherit; }
-#swap-announcement .event-player { font-weight: 750; }
+#swap-announcement .event-player { font-family: inherit; font-weight: 750; }
 .announcement-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .event-player {
