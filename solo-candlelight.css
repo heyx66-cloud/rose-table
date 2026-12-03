@@ -133,7 +133,7 @@ footer button { flex: 1 1 0; }
 
 .table-stage {
   --crystal-width: clamp(24px, 7.45vw, 48px);
-  --table-meta-height: calc(36px + var(--crystal-width) / .78);
+  --table-meta-height: calc(73px + var(--crystal-width) / .78);
   min-width: 0;
 }
 .table-meta {
@@ -162,8 +162,8 @@ footer button { flex: 1 1 0; }
 }
 .table-plays { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .table-play-slot {
-  position: absolute; translate: -50% -50%; width: var(--table-play-width); aspect-ratio: 2/3;
-  left: var(--play-x); top: var(--play-y);
+  position: absolute; width: min(var(--table-play-width), 9cqw, 9cqh); aspect-ratio: 2/3;
+  left: 50%; top: 75%;
 }
 .table-play-slot > .card {
   width: 100%; animation: table-card-land .22s ease-out both;
@@ -188,11 +188,6 @@ footer button { flex: 1 1 0; }
 #arena:has(.public-cards > *) .table-hud { inset: 28% 10% 18%; }
 #arena:has(.public-cards > :nth-child(6)) .table-hud { inset-block: 25% 21%; }
 @container (height < 330px) {
-  #arena .table-play-slot {
-    width: min(var(--table-play-width), var(--compact-play-width, 11.5cqh));
-    left: var(--compact-x); top: var(--compact-y);
-  }
-  #arena[data-count="9"] .table-play-slot { --compact-play-width: 10.5cqh; }
   #arena:has(.seat-decision:not(:empty)):not(:has(.public-cards > *)) .table-hud { inset-block-start: 33%; }
   #arena[data-dense="true"] .table-progress { --bud-width: 5px; padding-inline: 4px; }
   #arena[data-dense="true"] .seat-decision:not(:empty) {
@@ -206,23 +201,12 @@ footer button { flex: 1 1 0; }
   #arena[data-dense="true"][data-ended="true"] .seat-status:not(:empty) { bottom: 28px; }
 }
 #arena .table-center { align-content: safe center; }
-#arena .public-cards {
-  --reveal-width: clamp(31px, 15cqw, 74px);
-  gap: 4px; max-width: 58cqw;
+#arena:has(#public-cards > *) .table-hud { inset: 0; display: block; }
+#arena:has(#public-cards > *) .table-center {
+  position: absolute; display: block; top: var(--cards-top, 40%); width: 100%;
 }
-#arena .public-cards > .card { width: var(--reveal-width); }
-#arena .public-cards:has(> :nth-child(4)) > .card {
-  width: min(var(--reveal-width), calc((58cqw - 12px) / 4));
-}
-#arena .public-cards:has(> :nth-child(5)) {
-  display: flex; width: min(54cqw, calc(53svh - 21px), 328px);
-}
-#arena .public-cards:has(> :nth-child(5)) > .card {
-  width: calc((100% - 4px * (var(--reveal-columns, 5) - 1)) / var(--reveal-columns, 5));
-}
-@container (height < 330px) {
-  #arena .public-cards:has(> :nth-child(9)) { --reveal-columns: 6; width: min(53cqw, calc(53svh - 21px)); }
-}
+#arena #public-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: auto; padding: 0; }
+#arena #public-cards > .card { width: var(--reveal-width, 32px); }
 #arena :is(.table-plays, .public-cards) .paper-title { white-space: normal; overflow-wrap: anywhere; }
 #arena .table-plays .paper-title { font-size: clamp(.48rem, 31cqw, .98rem); }
 #arena .public-cards .paper-title {
@@ -241,14 +225,15 @@ footer button { flex: 1 1 0; }
   .top { grid-column: 1 / -1; }
   .controls { align-self: center; margin-block: 0 6px; }
   .fan .card { width: clamp(34px, 12svh, 52px); }
-  .table-stage { --crystal-width: clamp(21px, 7svh, 32px); --table-meta-height: calc(27px + var(--crystal-width) / .78); }
-  .table-meta .round-label { font-size: 1rem; }
+  .table-stage { --crystal-width: clamp(21px, 7svh, 32px); --table-meta-height: calc(64px + var(--crystal-width) / .78); }
+  .table-meta { grid-template-columns: auto minmax(0,max-content); justify-content: center; align-items: center; }
+  .table-meta .round-label { font-size: .87rem; }
+  .table-stage { --crystal-width: clamp(17px, 5.4svh, 25px); --table-meta-height: calc(42px + var(--crystal-width) / .78); }
   #arena {
     height: clamp(200px, calc(100svh - 51px - var(--table-meta-height) - var(--star-space, 0px)), 475px);
     --table-portrait-width: clamp(calc(47px - 3px * var(--extra-seats)), calc(16svh - 3.9px * var(--extra-seats)), 75px);
     --table-play-width: clamp(calc(30px - .5px * var(--extra-seats)), calc(10svh - 1px * var(--extra-seats)), 52px);
   }
-  #arena .public-cards { --reveal-width: clamp(29px, min(15cqw, 15svh), 58px); }
   .game.first-person .hand-dock { --viewer-width: clamp(40px, calc(15svh - 1.6px * var(--extra-seats)), 64px); }
 }
 @media (prefers-reduced-motion: reduce) {

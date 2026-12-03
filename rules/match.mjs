@@ -75,7 +75,10 @@ export function randomMatchChoice(match, profile, seat, now) {
 
 export function advanceMatchClock(match, profile, now) {
   const next = profile.tick?.(match, now);
-  if (!next) return startActionClock(match, profile, now);
+  if (!next) {
+    const restored = profile.restorePrompt?.(match);
+    return startActionClock(match, profile, now) || Boolean(restored);
+  }
   match.step = next;
   match.phase++;
   startActionClock(match, profile, now);

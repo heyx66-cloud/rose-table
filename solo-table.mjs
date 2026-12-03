@@ -1,5 +1,5 @@
-import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=table74';
-import { roseProfile } from './rules/rose.mjs?v=table74';
+import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=seats7';
+import { roseProfile } from './rules/rose.mjs?v=seats7';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);

@@ -1,28 +1,10 @@
 import {
-  clearStarSpace, crystalEffects, nominationAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=rounds8';
-import { createSoloTable } from './solo-table.mjs?v=table74';
+  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintNomination, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=seats7';
+import { createSoloTable } from './solo-table.mjs?v=seats7';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
-// Positions in percent, starting at the viewer and continuing up the left
-// side of the table. The right side mirrors them.
-const playPositions = [
-  [[50, 78], [28, 59], [42, 29]],
-  [[50, 78], [30, 64], [30, 35], [50, 32]],
-  [[50, 78], [33, 68], [25, 45], [39, 35]],
-  [[50, 78], [35, 70], [25, 51], [35, 32], [50, 30]],
-  [[50, 78], [37, 72], [25, 56], [28, 36], [41, 32]],
-  [[50, 78], [35, 70], [26, 59], [25, 43], [39, 29], [50, 29]],
-];
-const compactPlayPositions = [
-  [[50, 78], [26, 59], [41, 23]],
-  [[50, 78], [29, 64], [29, 23], [50, 58]],
-  [[50, 78], [32, 77], [32, 58], [42, 58]],
-  [[50, 78], [34, 70], [23, 55], [34, 23], [50, 58]],
-  [[50, 78], [36, 75], [26, 60], [35, 58], [44, 58]],
-  [[50, 78], [38, 77], [26, 59], [36, 58], [38, 23], [50, 58]],
-];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ns = 'http://www.w3.org/2000/svg';
 const nicknameKey = 'rose-solo.player-name';
@@ -80,7 +62,7 @@ function reset(saved) {
   }, saved);
   game = { names, table, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
     seats: names.map((name, i) => makeSeat(name, i, count)),
-    playSlots: names.map((_, i) => makePlaySlot(i, count)) };
+    playSlots: names.map((_, i) => makePlaySlot(i)) };
   table.start();
 }
 
@@ -101,17 +83,10 @@ function positionAtSeat(node, index, count, radiusX, radiusY, centerY) {
   node.style.top = `${centerY + radiusY * Math.cos(angle)}%`;
 }
 
-function makePlaySlot(index, count) {
+function makePlaySlot(index) {
   const slot = document.createElement('div');
   slot.className = 'table-play-slot';
-  const mirror = index > count / 2;
-  const column = mirror ? count - index : index;
-  const [x, y] = playPositions[count - 5][column];
-  const [compactX, compactY] = compactPlayPositions[count - 5][column];
-  slot.style.setProperty('--play-x', `${mirror ? 100 - x : x}%`);
-  slot.style.setProperty('--compact-x', `${mirror ? 100 - compactX : compactX}%`);
-  slot.style.setProperty('--play-y', `${y}%`);
-  slot.style.setProperty('--compact-y', `${compactY}%`);
+  slot.dataset.number = String(index + 1);
   $('table-plays').append(slot);
   return slot;
 }
@@ -119,7 +94,8 @@ function makePlaySlot(index, count) {
 function paintPlay(seat, slot, play, anonymous) {
   const kind = play?.face ? 'played' : play ?? '';
   const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
-  const face = kind === 'played' && !anonymous ? play?.face ?? null : undefined;
+  const face = kind === 'played' && !anonymous
+    ? (game.match.board.revealedBySeat ? play?.face ?? null : null) : undefined;
   seat.dataset.play = kind;
   seat.querySelector('.seat-decision').textContent = label;
   const current = slot.firstElementChild;
@@ -172,6 +148,11 @@ function paintLinks() {
   const layer = $('lines');
   const arena = $('arena');
   clearStarSpace(arena);
+  if (game?.playSlots) {
+    const pairs = game.playSlots.flatMap((slot, i) => slot.firstChild || i === 0 ? [[i ? game.seats[i] : null, slot]] : []);
+    fitSeatCards(arena, pairs);
+    fitPublicCards(arena, $('public-cards'));
+  }
   const pair = game?.match?.board.linked;
   const points = pair?.length === 2 && arena.clientWidth && arena.clientHeight
     ? pair.flatMap(number => seatPoint(game.seats[number - 1], arena)) : [];
@@ -258,10 +239,7 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
-  const announcement = nominationAnnouncement(board, game.names);
-  const banner = $('swap-announcement');
-  if (banner.textContent !== announcement) banner.textContent = announcement;
-  banner.hidden = !announcement;
+  paintNomination($('swap-announcement'), board, game.names);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
@@ -332,6 +310,8 @@ function render() {
     pass.textContent = alternative.id === 'pass' ? '不出牌' : alternative.label;
     pass.onclick = () => submit(alternative.id);
   }
+  const instruction = skillPrompt(game.match, game.names);
+  if (instruction) $('desc').textContent = instruction;
   paintSeats();
 }
 
@@ -453,7 +433,13 @@ home.addEventListener('click', event => {
   game?.table.stop();
   try { sessionStorage.removeItem(sessionKey); } catch { /* Storage is optional. */ }
 });
-const layout = new ResizeObserver(paintLinks);
+let layoutFrame;
+function scheduleLayout() {
+  cancelAnimationFrame(layoutFrame);
+  layoutFrame = requestAnimationFrame(paintLinks);
+}
+window.addEventListener('resize', scheduleLayout);
+const layout = new ResizeObserver(scheduleLayout);
 layout.observe($('arena'));
 layout.observe($('controls'));
 installLocalArt();

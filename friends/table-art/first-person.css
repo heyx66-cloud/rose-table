@@ -243,7 +243,7 @@
 .room.first-person .stage-table {
   container-type: size;
   --crystal-width: clamp(23px, 7.45vw, 46px);
-  --rack-height: calc(31px + var(--crystal-width) / .78);
+  --rack-height: calc(68px + var(--crystal-width) / .78);
   --rack-clearance: clamp(21px, calc(var(--table-portrait-width) * .68), 41px);
   margin-block-start: calc(var(--rack-height) + var(--rack-clearance));
   height: clamp(275px, calc(100svh - 250px - var(--rack-height)), 515px);
@@ -395,9 +395,6 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 
 /* Reserve the middle of the table for the public reveal, including the seat labels on crystal 2. */
 #table-stage:has(#revealed-tray > *) .table-hud { inset: 0; display: block; }
-#table-stage:has(#revealed-tray > *) #match-score {
-  position: absolute; top: var(--score-top, 30%); left: 50%; translate: -50% 0;
-}
 #live-center:has(#revealed-tray > *) { display: block; position: absolute; top: var(--cards-top, 50%); width: 100%; }
 .stage-table:has(#revealed-tray > *) .seat { transition: none; animation: none; }
 #revealed-tray { display: flex; flex-wrap: wrap; gap: 3px; width: 52%; margin: 0 auto; }
@@ -417,11 +414,11 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 @media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
   .room.first-person .stage-table {
     --crystal-width: clamp(18px, 5.5svh, 26px);
-    --rack-height: calc(5px + var(--crystal-width) / .78);
+    --rack-height: calc(42px + var(--crystal-width) / .78);
     height: clamp(213px, calc(100svh - 82px - var(--rack-height)), 420px);
     min-height: 0;
   }
-  .stage-table .round-rack { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .stage-table .round-rack { grid-template-columns: auto minmax(0,max-content); align-items: center; justify-content: center; gap: 3px 6px; }
   .round-rack .round-label { font-size: .88rem; }
   .round-rack .crystal-rack { --crystal-gap: 2px; min-width: 0; }
   .room.first-person:has(#revealed-tray > *) { grid-template-columns: minmax(0,1.5fr) minmax(0,.9fr); }
@@ -436,3 +433,32 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   #table-stage:has(#revealed-tray > :nth-child(5)) { min-height: 268px; }
   #table-stage:has(#revealed-tray > :nth-child(8)) { min-height: 286px; }
 }
+
+.swap-announcement strong {
+  color: #ffdc98; font-family: "Songti SC", "Noto Serif CJK SC", SimSun, "Source Han Serif SC", serif;
+  font-weight: 700;
+}
+:is(.table-meta, .round-rack) > .table-progress {
+  grid-area: auto; grid-column: 1 / -1; justify-self: stretch;
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); align-items: stretch;
+  gap: 0; padding: 3px 0; margin-inline: auto; width: min(100%, 400px);
+  background: linear-gradient(90deg, transparent, #251b15d9 15% 85%, transparent);
+  border-block: 1px solid #9e80543b;
+}
+:is(.table-meta,.round-rack) .bud-row {
+  display: grid; grid-template-columns: auto auto; justify-content: center;
+  align-items: center; gap: 2px 5px; line-height: 1.1; font-size: 12px;
+}
+:is(.table-meta,.round-rack) .bud-row + .bud-row { border-left: 1px solid #b6976945; }
+:is(.table-meta,.round-rack) .bud-track { grid-column: 1 / -1; grid-row: 2; justify-self: center; align-items: center; height: 13px; --bud-width: 6px; gap: 3px; }
+:is(.table-meta,.round-rack) .bud-track i { height: 7px; }
+.bud-row[data-tone="rose"] .bud-track { grid-auto-columns: 13px; }
+:is(.table-meta,.round-rack) .bud-row[data-tone="rose"] i { height: 13px; }
+
+#roster .seat { transition: none; }
+#roster .seat-token { translate: none; rotate: none; animation-name: seat-card-arrive; }
+.viewer-slot [data-play="played"] .seat-token { top: -2px; left: -3px; width: 14px; translate: 0 -100%; rotate: 0deg; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #table-stage:has(#roster > :nth-child(8)):has(#revealed-tray > *) { min-height: 325px; }
+}
+@keyframes seat-card-arrive { from { opacity: .15; } }

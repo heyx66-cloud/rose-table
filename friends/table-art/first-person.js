@@ -30,18 +30,53 @@ export function displayName(name) {
   return name.replaceAll('_', '').trim();
 }
 
-export function nominationAnnouncement(board, names) {
+function seatName(seat, names) {
+  return [seat + '号', displayName(names[seat - 1])].filter(Boolean).join(' ');
+}
+
+export function skillPrompt(match, names) {
+  if (!match?.prompt) return '';
+  const {board, label, turn, prompt: {choices}} = match;
+  const who = seat => seatName(seat, names);
+  switch (label) {
+    case '水晶 1': case '水晶 12': return '请发动指定出牌，选择本轮必须出牌的人。';
+    case '水晶 5': return '请发动绑定技能，选择第一个要绑定的人。';
+    case '联结': return '已绑定 ' + who(board.linked[0]) + '，请选择第二个要绑定的人。';
+    case '水晶 7': return '请发动赠送幽魂，选择谁获得 1 张幽魂牌。';
+    case '揭牌前换牌': return '请发动换牌技能，选择一位可以换牌的人，也可选择不换牌。';
+    case '替换盖牌': return '你被指定换牌，请从手中选择一张牌替换自己的盖牌。';
+    case '水晶 11': return '请发动抽看技能，选择一位有手牌的其他玩家。';
+    case '抽看手牌': return '请从 ' + who(board.peekTarget) + ' 的手牌中抽看一张。';
+    case '私下看牌': return '请查看抽到的牌，再将它归还给 ' + who(board.peekTarget) + '。';
+    case '准备闭眼': return board.spell === 9 ? '暗刃将再次认人，请准备闭眼。' : '';
+    case '传递奉献硬币': return '请选择一位仍有水晶的人接收硬币。';
+    case '秘密出牌':
+      if (board.forcedTarget === turn) return '你被指定本轮必须出牌，请选择一张手牌盖下。';
+      if (board.spell === 8 && board.seats[turn - 1].forced) return '你是持币者的相邻席，本轮必须出牌。请选择一张手牌盖下。';
+      if (board.spell === 6 && turn === board.coin) return '你是最后行动的人，请决定盖下一张手牌或不出牌。';
+      if (board.spell === 5 && board.linked.includes(turn)) {
+        if (choices.every(c => c.id === 'pass')) return '与你绑定的人没有出牌，请选择不出牌。';
+        if (!choices.some(c => c.id === 'pass')) return '与你绑定的人已出牌，请选择一张手牌盖下。';
+        return '你与另一席绑定，请决定盖下一张手牌或不出牌。';
+      }
+      return '';
+    default: return board.spell === 9 && board.night ? '请查看示意席位，然后确认已认人。' : '';
+  }
+}
+
+export function paintNomination(node, board, names) {
   const target = board?.forcedTarget || board?.swapTarget;
-  if (!target) return '';
-  const labels = names.map((name, i) => displayName(name) || `${i + 1} 号`);
-  const name = seat => {
-    const label = labels[seat - 1];
-    return labels.indexOf(label) !== labels.lastIndexOf(label) || label === '自己'
-      ? `${label}（${seat}号）` : label;
+  node.hidden = !target;
+  if (!target) { node.replaceChildren(); return; }
+  const player = seat => {
+    const name = document.createElement('strong');
+    name.textContent = seatName(seat, names);
+    return name;
   };
-  const self = target === board.coin;
-  if (board.forcedTarget) return `${name(board.coin)}指定${name(target)}${self ? '（自己）' : ''}本轮必须出牌`;
-  return `${name(board.coin)}指定${self ? '自己' : name(target)}换牌`;
+  const action = board.forcedTarget ? '本轮必须出牌' : '换牌';
+  const parts = target === board.coin ? [player(board.coin), ' 指定自己' + action]
+    : [player(board.coin), ' 指定 ', player(target), ' ' + action];
+  if (node.textContent !== parts.map(part => part.textContent ?? part).join('')) node.replaceChildren(...parts);
 }
 
 export function paintSeatChoice(row, number, choices, selected, locked) {
@@ -115,23 +150,105 @@ export function nightStatus(board) {
   return board?.night ? '闭眼等待' : '';
 }
 
+
+// Place cards against their own portrait, using the space between occupied seat labels.
+export function fitSeatCards(table, pairs) {
+  if (!pairs.length) return;
+  const bounds = table.getBoundingClientRect();
+  const centerX = bounds.left + bounds.width / 2;
+  const centerY = bounds.top + bounds.height / 2;
+  const labels = table.querySelectorAll('.coven-portrait,.seat-plaque,.seat-name,.seat-decision,.seat-clock,.seat-status,.seat-coin');
+  const occupied = Array.from(labels, el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+  const entries = pairs.map(([seat, slot]) => {
+    const portrait = seat?.querySelector('.coven-portrait').getBoundingClientRect();
+    return {slot, rect: portrait, x: portrait ? portrait.left + portrait.width / 2 : centerX,
+      y: portrait ? portrait.top + portrait.height / 2 : bounds.bottom - 3};
+  });
+  for (const entry of entries) {
+    const {slot, rect, x, y} = entry;
+    const w = slot.offsetWidth, h = slot.offsetHeight;
+    if (!w || !h) continue;
+    let best;
+    for (let step = 0; step < 24; step++) {
+      const angle = step * Math.PI / 12;
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const edge = Math.min(((rect?.width ?? 0) / 2 + w / 2 + 3) / Math.max(.001, Math.abs(dx)),
+        ((rect?.height ?? 0) / 2 + h / 2 + 3) / Math.max(.001, Math.abs(dy)));
+      for (let gap = 0; gap <= 48; gap += 4) {
+        const distance = edge + gap;
+        const cx = x + dx * distance, cy = y + dy * distance;
+        const left = cx - w / 2, top = cy - h / 2, right = left + w, bottom = top + h;
+        if (left < bounds.left + 2 || right > bounds.right - 2 || top < bounds.top || bottom > bounds.bottom) continue;
+        const overlap = occupied.reduce((area, r) => area +
+          Math.max(0, Math.min(right, r.right + 2) - Math.max(left, r.left - 2)) *
+          Math.max(0, Math.min(bottom, r.bottom + 2) - Math.max(top, r.top - 2)), 0);
+        const neighbor = Math.min(...entries.filter(other => other !== entry).map(other => Math.hypot(other.x - cx, other.y - cy)));
+        const edgeGap = rect ? Math.hypot(Math.max(0, rect.left - right, left - rect.right),
+          Math.max(0, rect.top - bottom, top - rect.bottom)) : 0;
+        const score = 1000 * overlap + 3 * edgeGap + distance + .18 * Math.hypot(cx - centerX, cy - centerY) + 4 * Math.max(0, distance - neighbor + 4);
+        if (!best || score < best.score) best = {score, left, top, right, bottom};
+        if (!overlap) break;
+      }
+    }
+    if (!best) continue;
+    occupied.push(best);
+    const origin = slot.offsetParent.getBoundingClientRect();
+    slot.style.left = (best.left - origin.left) + 'px';
+    slot.style.top = (best.top - origin.top) + 'px';
+  }
+}
+
+export function fitPublicCards(stage, tray) {
+  if (tray.hidden || !tray.childElementCount) return;
+  const table = stage.getBoundingClientRect();
+  if (!table.width) return;
+  const obstacles = Array.from(stage.querySelectorAll(
+    '.seat :is(.coven-portrait,.seat-token,.seat-plaque,.seat-name,.seat-status,.seat-decision,.seat-clock,.seat-coin)'
+  ), node => node.getBoundingClientRect()).filter(box => box.width && box.height);
+  const collides = (left, top, width, height) => obstacles.some(box =>
+    left < box.right + 2 && left + width > box.left - 2 && top < box.bottom + 2 && top + height > box.top - 2);
+  const count = tray.childElementCount;
+  const center = table.left + table.width / 2;
+  const gap = 3;
+  let best;
+  for (let cols = Math.min(6, count); cols >= 1; cols--) {
+    const rows = Math.ceil(count / cols);
+    const maxWidth = Math.min(74, table.width * .16, (table.width * .66 - (cols - 1) * gap) / cols);
+    for (let width = Math.floor(maxWidth); width >= (best?.width ?? 16); width--) {
+      const height = width * 1.5;
+      const group = rows * (height + gap) - gap;
+      const firstTop = table.top + table.height * .15;
+      const lastTop = table.top + table.height * .94 - group;
+      for (let top = firstTop; top <= lastTop; top += 3) {
+        let clear = true;
+        for (let row = 0; row < rows && clear; row++) {
+          const rowWidth = Math.min(cols, count - row * cols) * (width + gap) - gap;
+          clear = !collides(center - rowWidth / 2, top + row * (height + gap), rowWidth, height);
+        }
+        if (!clear) continue;
+        const distance = Math.abs(top + group / 2 - (table.top + table.height * .52));
+        if (!best || width > best.width || distance < best.distance) best = {width, cols, top, distance};
+      }
+    }
+  }
+  if (!best) return;
+  stage.style.setProperty('--cards-top', (best.top - table.top) + 'px');
+  tray.style.width = (best.cols * (best.width + gap) - gap) + 'px';
+  tray.style.setProperty('--reveal-width', best.width + 'px');
+}
+
 export function paintSeatPlay(seat, play) {
   const status = seat.querySelector('.seat-decision');
   const token = seat.querySelector('.seat-token');
-  const face = play?.face;
-  const kind = face ? 'played' : play;
+  const kind = play?.face ? 'played' : play;
   const label = { pending: '待选', played: '已出牌', passed: '不出牌' }[kind] ?? '';
   if (status.textContent !== label) status.textContent = label;
-  if (seat.dataset.play !== (kind ?? '') || token.dataset.face !== face) {
+  if (seat.dataset.play !== (kind ?? '')) {
     seat.dataset.play = kind ?? '';
     token.className = 'seat-token';
-    token.replaceChildren();
-    token.removeAttribute('style');
-    delete token.dataset.face;
-    delete token.dataset.family;
-    if (kind === 'played') decorateCard(token, face ?? null);
+    if (kind === 'played') decorateCard(token, null);
   }
-  return face ? `${label}，${face}` : label;
+  return label;
 }
 
 function crystalSlot(number, arriving) {
@@ -215,8 +332,8 @@ export function paintBudSlots(node, board) {
   if (!board) { delete node.dataset.stamp; node.replaceChildren(); return; }
   node.dataset.stamp = stamp;
   node.replaceChildren(...[
-    ['白蔷薇', Number(board.roseSafe), 1, 'rose'],
     ['献祭', board.saved, board.saveGoal, 'ivory'],
+    ['白蔷薇', Number(board.roseSafe), 1, 'rose'],
     ['死亡', board.killed, board.killGoal, 'wine'],
   ].map(([label, count, goal, tone]) => {
     const row = document.createElement('div');

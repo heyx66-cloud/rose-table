@@ -106,7 +106,6 @@ function beginSpell(m, target, now) {
   const count = seats.length;
   m.order = seats.map(i => (i + target + (m.spell === 6 ? 1 : 0)) % count);
   m.position = 0;
-  const others = seats.filter(i => i !== target);
   const held = seats.filter(i => m.hands[i].length > 0);
   const left = (target + 1) % count;
   const right = (target + count - 1) % count;
@@ -131,7 +130,7 @@ function beginSpell(m, target, now) {
     case 5:
       if (held.length >= 2) return chooseSeat(m,'linkFirst',label,target,'选择第一位联结对象。',held);
       break;
-    case 7: return chooseSeat(m,'target',label,target,'将幽魂交给哪一席？',others);
+    case 7: return chooseSeat(m,'target',label,target,'选择自己或其他席位获得一张幽魂。',seats);
     case 8: m.forced = [left,right]; break;
     case 9: return {kind:'crystalCue', label, prompts:seats.map(() => null), duration:MOON_REVEAL_MS, until:now + MOON_REVEAL_MS};
   }
@@ -288,7 +287,7 @@ function roseView(m, seat) {
         const play = m.plays[i];
         if (!play) return 'pending';
         if (!play.card) return 'passed';
-        if (i === seat || (isRevealed && m.spell === 2)) return { face: play.card.label };
+        if (isRevealed && m.spell === 2) return { face: play.card.label };
         return 'played';
       }),
     }),
@@ -299,6 +298,13 @@ function roseView(m, seat) {
     seats:seats.map(i => ({count:m.hands[i].length,crystal:m.crystals[i]!==null, forced:m.forced.includes(i),...(m.winner && {role:cardNames[m.roles[i]]})}))}};
 }
 export const roseProfile = {id:'rose-rc1-v1',actionTime:100_000,create:createRose,advance:advanceRose,tick:tickRose,view:roseView,
+  restorePrompt(m) {
+    if (m.step.kind !== 'target' || m.spell !== 7) return false;
+    const prompt = m.step.prompts[m.coin];
+    if (prompt.choices.some(choice => choice.id === 'seat:' + m.coin)) return false;
+    prompt.choices = allSeats(m).map(seatOption);
+    return true;
+  },
   // Older rooms already in recognition stored an acknowledgement prompt for every seat.
   canRespond: (m, seat) => recognitionSeats(m)?.includes(seat) ?? true,
 };
