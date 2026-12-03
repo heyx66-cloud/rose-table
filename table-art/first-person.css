@@ -194,6 +194,7 @@
 .first-person .seat {
   position: absolute;
   width: var(--table-seat-width);
+  grid-template-columns: minmax(0, 1fr);
   z-index: 2;
   color: var(--paper-ink);
 }
@@ -209,6 +210,13 @@
 .seat-nickname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .first-person .seat-name { width: max-content; max-width: clamp(60px, 17.8vw, 82px); padding-inline: 0; }
 .first-person .seat-count { font-size: .85em; font-variant-numeric: tabular-nums; }
+@media (orientation: portrait) and (max-height: 620px) {
+  .game:has(#next[data-choice='ready']) #arena { height: clamp(170px, calc(100svh - 385px), 225px); }
+}
+@media (max-width: 360px), (orientation: landscape) and (max-height: 360px) {
+  .first-person .seat .seat-name { font-size: .67rem; max-width: 60px; }
+  .first-person .seat-count { letter-spacing: -.07em; }
+}
 .first-person [data-active="true"] .seat-medallion {
   border-radius: 50%; box-shadow: 0 0 0 1px #cec0e2b0, 0 0 8px #cbb3ed69;
 }

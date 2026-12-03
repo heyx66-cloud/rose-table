@@ -174,6 +174,16 @@ function selectingCoin() {
   return view?.match?.label === '传递奉献硬币' && Boolean(view.match.prompt);
 }
 
+function syncArtInvite() {
+  const hidden = Boolean(view?.match?.aborted || privateCardFragment() || !rememberedDeck());
+  const button = element('copy-art-invite');
+  if (button.hidden !== hidden) button.hidden = hidden;
+}
+
+window.addEventListener('storage', event => {
+  if (view && (!event.key || event.key === 'rose-table.private-deck.v1')) syncArtInvite();
+});
+
 function paintRoom() {
   paintedClockOffset = clockOffset;
   const own = view.seats.find(seat => seat.number === view.self.number);
@@ -185,7 +195,7 @@ function paintRoom() {
   const aborted = Boolean(view.match?.aborted);
   document.querySelector('.room-heading h1').textContent = aborted ? '对局已中止' : '私密房间';
   element('copy-button').hidden = aborted;
-  element('copy-art-invite').hidden = aborted || Boolean(privateCardFragment()) || !rememberedDeck();
+  syncArtInvite();
   if (aborted) {
     element('invite-field').hidden = true;
     element('room-label').after(element('match-notice'));
@@ -560,10 +570,19 @@ function accept(next) {
   }
   // Presence and rematch availability can change even at the same revision.
   const unchanged = connected && view && view.revision === next.revision &&
-    Math.abs(clockOffset - paintedClockOffset) < 100 && JSON.stringify(view) === JSON.stringify(next);
+    JSON.stringify(view) === JSON.stringify(next);
   view = next;
   connected = true;
-  if (!unchanged) paintRoom();
+  if (unchanged) {
+    syncArtInvite();
+    if (clockOffset !== paintedClockOffset) {
+      paintedClockOffset = clockOffset;
+      for (const number of next.match?.timerSeats ?? []) {
+        const row = seatRows.get(number);
+        if (row) paintSeatClock(row, next.match.deadline - clockOffset);
+      }
+    }
+  } else paintRoom();
   paintActionFailure();
 }
 
