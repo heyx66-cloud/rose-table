@@ -55,14 +55,18 @@ function readKey(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
+function storeSeatToken(key, value) {
+  try { localStorage.setItem(key, value); } catch {
+    throw new Error('浏览器需要允许本地存储，才能保留你的座位');
+  }
+}
+
 function tokenFor(key) {
   const saved = readKey(key);
   if (/^[a-f0-9]{64}$/.test(saved ?? '')) return saved;
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const generated = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  try { localStorage.setItem(key, generated); } catch {
-    throw new Error('浏览器需要允许本地存储，才能保留你的座位');
-  }
+  storeSeatToken(key, generated);
   return generated;
 }
 
@@ -77,7 +81,10 @@ function roomURL(code) {
 }
 
 async function request(path, bearer, payload = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
   let response;
+  let data;
   try {
     response = await fetch(api.href + path, {
       method: 'POST',
@@ -86,12 +93,17 @@ async function request(path, bearer, payload = {}) {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
-      signal: AbortSignal.timeout(8_000),
+      signal: controller.signal,
+    });
+    data = await response.json().catch(error => {
+      if (controller.signal.aborted) throw error;
+      return null;
     });
   } catch {
-    throw new Error('连接中断，请再试一次');
+    throw new Error(controller.signal.aborted ? '连接超时，请再试一次' : '连接中断，请再试一次');
+  } finally {
+    clearTimeout(timeout);
   }
-  const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
     const error = new Error(data?.message ?? '房间暂时连不上，请稍后再试');
     error.status = response.status;
@@ -574,9 +586,11 @@ element('entry-form').addEventListener('submit', async event => {
     if (joinMode && !codePattern.test(code)) throw new Error('请输入正确的 10 位房间码');
     token = tokenFor(code ? seatKey(code) : createKey);
     const next = await request(code ? `/${code}/join` : '', token, { nickname });
-    localStorage.setItem(seatKey(next.room), token);
-    localStorage.setItem(nicknameKey, next.seats[next.self.number - 1].nickname);
-    if (!code) localStorage.removeItem(createKey);
+    if (!code) storeSeatToken(seatKey(next.room), token);
+    try {
+      if (!code) localStorage.removeItem(createKey);
+      localStorage.setItem(nicknameKey, next.seats[next.self.number - 1].nickname);
+    } catch { /* The seat credential has already been saved. */ }
     showRoom(next);
   } catch (error) {
     setMessage('entry-error', error.message);
