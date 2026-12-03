@@ -10,8 +10,8 @@
   <title>血与刃的白蔷薇 · 好友房</title>
   <link rel="stylesheet" href="./table-art/candlelight.css">
   <link rel="stylesheet" href="./candle-room.css">
-  <link rel="stylesheet" href="./table-art/first-person.css?v=leave2">
-  <script type="module" src="./candle-room.js?v=leave2"></script>
+  <link rel="stylesheet" href="./table-art/first-person.css?v=swap10">
+  <script type="module" src="./candle-room.js?v=swap10"></script>
 </head>
 <body>
   <main class="shell coven-room" id="shell">
@@ -83,6 +83,7 @@
             <button class="button primary" id="start-button" type="button" hidden>开局</button>
           </div>
           <section id="match-private" aria-label="本席手牌与操作" hidden>
+            <p class="swap-announcement" id="swap-announcement" role="status" hidden></p>
             <div class="hand-heading"><span id="my-role"></span><button id="my-crystal" type="button" aria-controls="spell-guide" aria-expanded="false" hidden></button></div>
             <dl id="spell-guide" hidden></dl>
             <div id="peek-tray" class="reveal-tray private-reveal" hidden><ul class="match-hand" aria-label="你抽到的牌"></ul></div>

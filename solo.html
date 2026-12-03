@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <title>血与刃的白蔷薇 · 单人对局</title>
   <link rel="stylesheet" href="./table-art/candlelight.css?v=2">
-  <link rel="stylesheet" href="./table-art/first-person.css?v=4">
+  <link rel="stylesheet" href="./table-art/first-person.css?v=swap10">
   <link rel="stylesheet" href="./solo-candlelight.css?v=11">
-  <script type="module" src="./solo.js?v=6"></script>
+  <script type="module" src="./solo.js?v=swap10"></script>
 </head>
 <body>
   <main class="game coven-room first-person" data-visual="candlelight">
@@ -41,6 +41,7 @@
       </div>
     </div>
     <section class="controls" id="controls" aria-label="本席手牌与操作" hidden>
+      <p class="swap-announcement" id="swap-announcement" role="status" hidden></p>
       <div class="traytop"><span id="role"></span><button id="crystal" class="sub" type="button" aria-expanded="false" aria-controls="spell-guide">魔法书</button></div>
       <div id="spell-guide" hidden>
         <ul id="seat-inventory" aria-label="各席公开手牌与水晶"></ul>

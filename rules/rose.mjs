@@ -41,6 +41,10 @@ const recognitionSeats = (m, kind = m.step.kind) => kind === 'night'
   : kind === 'darkNight' ? [m.roles.indexOf('dark')] : null;
 
 function tickRose(m, now) {
+  // Rebuild target choices for an older room saved between play and reveal.
+  if (m.step.kind === 'swapTarget' && m.step.prompts[m.coin]?.choices.at(-1)?.label === '直接揭示') {
+    return swapTargetStep(m);
+  }
   const audience = recognitionSeats(m);
   // An in-progress room may already have every eligible reply under the previous all-seat rule.
   if (audience?.every(i => m.replies[i]?.phase === m.phase)) return finishRecognition(m);
@@ -67,6 +71,7 @@ function createRose(count) {
 }
 
 function passCoin(m) {
+  delete m.swappedSeat;
   m.usedCrystals ??= m.spell ? [m.spell] : [];
   m.spell = null;
   m.linked = [];
@@ -127,11 +132,14 @@ function playStep(m) {
     m.plays[actor] ??= {card:null};
     m.position++;
   }
-  if (m.spell === 10) {
-    const eligible = allSeats(m).filter(i => i !== m.coin && m.plays[i]?.card && m.hands[i].length);
-    if (eligible.length) return phaseFor(m,'swapTarget','揭牌前换牌',m.coin,'指定一席换牌，或直接揭示。',[...eligible.map(seatOption),option('skip','直接揭示')]);
-  }
-  return reveal(m);
+  return m.spell === 10 ? swapTargetStep(m) : reveal(m);
+}
+
+function swapTargetStep(m) {
+  const eligible = allSeats(m).filter(i => m.plays[i]?.card && m.hands[i].length);
+  if (!eligible.length) return reveal(m);
+  return phaseFor(m, 'swapTarget', '揭牌前换牌', m.coin, '选择换牌席位，或不换牌。',
+    [...eligible.map(seatOption), option('skip', '不换牌')]);
 }
 
 function reveal(m) {
@@ -170,6 +178,17 @@ function finishRecognition(m) {
   return passCoin(m);
 }
 
+function publicSwapTarget(m) {
+  if (m.spell !== 10) return;
+  if (m.step.kind === 'swap') return m.step.turn;
+  if (m.swappedSeat) return m.swappedSeat;
+  // Legacy reveals kept the holder's nomination two phases before the reveal.
+  const last = m.replies[m.coin];
+  if (['reveal', 'end'].includes(m.step.kind) && last?.phase === m.phase - 2 && last.choice.startsWith('seat:')) {
+    return Number(last.choice.slice(5)) + 1;
+  }
+}
+
 function advanceRose(m, actor, choice, now) {
   const number = Number(choice.split(':')[1]);
   const kind = m.step.kind;
@@ -179,6 +198,7 @@ function advanceRose(m, actor, choice, now) {
     next = {kind:'nightCue', label:'天黑请闭眼', prompts:allSeats(m).map(() => null), night:m.step.night,
       duration:NIGHT_CUE_MS, until:now + NIGHT_CUE_MS};
   } else if (choice === 'ack') {
+    if (m.step.kind === 'reveal' && m.spell === 10) m.swappedSeat = publicSwapTarget(m);
     const audience = recognitionSeats(m);
     if (!(audience ?? allSeats(m)).every(i => i === actor || m.replies[i]?.phase === m.phase)) return {};
     if (audience) next = finishRecognition(m);
@@ -210,6 +230,7 @@ function advanceRose(m, actor, choice, now) {
   } else if (kind === 'swapTarget') {
     next = choice === 'skip' ? reveal(m) : phaseFor(m,'swap','替换盖牌',number,'选择换上桌的一张手牌。',m.hands[number].map((c,i) => option('play:'+i,c.label)));
   } else if (kind === 'swap') {
+    m.swappedSeat = actor + 1;
     const old = m.plays[actor].card;
     m.plays[actor].card = m.hands[actor].splice(number,1,old)[0];
     next = reveal(m);
@@ -224,8 +245,10 @@ function roseView(m, seat) {
   const [saveGoal,killGoal] = boardGoals(seats.length);
   const night = audience !== null;
   const isRevealed = ['reveal', 'end'].includes(m.step.kind);
+  const swapTarget = publicSwapTarget(m);
   const showPlays = isRevealed || ['play', 'swapTarget', 'swap'].includes(m.step.kind);
   return {board:{round:m.round, night, eyes:eyes.map(i => i+1),
+    ...(swapTarget && {swapTarget}),
     signals: darkSeesSignals ? seats.filter(i => ['rose','bishop'].includes(m.roles[i])).map(i => i+1) : [],
     ...(eyes.length && {
       recognitionReady: eyes.filter(i => m.replies[i]?.phase === m.phase).length,

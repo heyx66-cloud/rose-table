@@ -352,3 +352,5 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 @media (prefers-reduced-motion: reduce) {
   .paper-card, .seat-token, .night-indicator, .seat-coin, .crystal-tile, .crystal-mini { animation: none !important; transition: none !important; }
 }
+
+.swap-announcement { margin: 4px 0; padding: 4px 8px; border-inline-start: 2px solid #bea173; color: #ffe1ad; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }

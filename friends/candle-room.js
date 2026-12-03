@@ -1,6 +1,6 @@
 import {
-  arrangeSeat, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js';
+  arrangeSeat, crystalEffects, swapAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatPlay, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=swap10';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -190,6 +190,7 @@ function paintRoom() {
   setMessage('player-status', aborted ? '' : board ? board.winner ? view.match.label : '' : `你的座位 ${own.number} · ${unavailable || view.match?.label || waiting}`);
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
+  setMessage('swap-announcement', swapAnnouncement(board, view.seats.map(seat => seat.nickname)));
   setMessage('live-round', board ? `第 ${board.round} 轮` : '');
   setMessage('night-indicator', nightStatus(board));
   element('night-indicator').classList.toggle('is-cue', Boolean(board?.nightCue));
@@ -330,14 +331,6 @@ function cardFace(card, playChoice) {
   return item;
 }
 
-const crystalEffects = [
-  '指定一位有手牌的对手，本轮必须出牌。', '本轮逐席揭牌，公开每张牌的来源。',
-  '右邻随机出一张牌。', '左邻随机出一张牌。',
-  '联结两席，后行动的一席跟随先行动的一席出牌或跳过。', '你在本轮最后行动。',
-  '给另一席一张幽魂。', '左右邻席只要有手牌就必须出牌。',
-  '再次入夜。暗刃能看到白蔷薇与司教闭眼示意的席位。', '全桌行动后，你可让一位对手替换刚出的牌。',
-  '从一位对手手中随机抽看一张，然后归还。', '指定一位有手牌的对手，本轮必须出牌。',
-];
 
 function paintBoard(board) {
   paintBudSlots(element('match-score'), board);

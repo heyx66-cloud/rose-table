@@ -1,5 +1,5 @@
 import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex } from './rules/match.mjs?v=2';
-import { roseProfile } from './rules/rose.mjs?v=3';
+import { roseProfile } from './rules/rose.mjs?v=swap10';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);
 const flowers = new Set(['司教', '信者']);
@@ -50,6 +50,7 @@ function chooseBotChoice(view, memory, seat) {
 
 export function createSoloTable(count, onChange, saved) {
   const match = saved?.match ?? newMatch(roseProfile, count);
+  if (saved?.match.step.kind === 'swapTarget') advanceMatchClock(match, roseProfile, Date.now());
   const memories = Array.from({ length: count - 1 }, (_, i) => ({
     eyes: new Set(saved?.memories[i]?.eyes),
     flowers: new Set(saved?.memories[i]?.flowers),

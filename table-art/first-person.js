@@ -2,7 +2,14 @@ const faces = ['白蔷薇', '司教', '信者', '巨刃', '双刃', '暗刃', '�
 const titles = ['WHITE ROSE', 'BISHOP', 'BELIEVER', 'GREAT SWORD', 'DOUBLE KNIFE', 'DARK KNIFE', 'GHOST'];
 const crests = ['✿', '♰', '❧', '†', '⚔', '†', '◇'];
 const localArt = new Map();
-const crystalNames = ['必出', '逐席', '右邻', '左邻', '联结', '末位', '送幽魂', '邻席', '再入夜', '换牌', '抽牌', '必出'];
+export const crystalEffects = [
+  '指定某人必须出牌', '这一回合出的牌不混洗就公开',
+  '右边随机出1张手牌', '左边随机出1张手牌',
+  '绑定两人出牌', '我最后一个决定是否出牌',
+  '指定某人拿1张幽魂', '左右两家有牌必须出牌',
+  '入夜，暗刃看白蔷薇和司教', '最后决定是否让某人替换出牌',
+  '抽某人一张牌偷看', '指定某人必须出牌',
+];
 const crystalScenes = [
   ['◇', 'lock', ''],
   ['司教', '信者', '幽魂'],
@@ -22,6 +29,18 @@ const slotsPerPage = 5;
 
 export function displayName(name) {
   return name.replaceAll('_', '').trim();
+}
+
+export function swapAnnouncement(board, names) {
+  if (!board?.swapTarget) return '';
+  const labels = names.map((name, i) => displayName(name) || `${i + 1} 号`);
+  const name = seat => {
+    const label = labels[seat - 1];
+    return labels.indexOf(label) !== labels.lastIndexOf(label) || label === '自己'
+      ? `${label}（${seat}号）` : label;
+  };
+  const target = board.swapTarget === board.coin ? '自己' : name(board.swapTarget);
+  return `${name(board.coin)}指定${target}换牌`;
 }
 
 export function nightStatus(board) {
@@ -55,8 +74,8 @@ function crystalSlot(number, arriving) {
   slot.className = 'crystal-slot';
   if (!number) { slot.setAttribute('aria-label', '空牌槽'); return slot; }
   slot.dataset.crystal = String(number);
-  slot.setAttribute('aria-label', `水晶 ${number}，${crystalNames[number - 1]}`);
-  slot.title = crystalNames[number - 1];
+  slot.setAttribute('aria-label', `水晶 ${number}，${crystalEffects[number - 1]}`);
+  slot.title = crystalEffects[number - 1];
   const tile = document.createElement('span');
   tile.className = arriving ? 'crystal-tile arriving' : 'crystal-tile';
   tile.setAttribute('aria-hidden', 'true');

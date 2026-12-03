@@ -1,7 +1,7 @@
 import {
-  decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=3';
-import { createSoloTable } from './solo-table.mjs?v=3';
+  crystalEffects, swapAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=swap10';
+import { createSoloTable } from './solo-table.mjs?v=swap10';
 
 const $ = id => document.getElementById(id);
 const opponentNames = ['白栀', '墨松', '红檀', '灯盏', '青缎', '青芜', '赤铜', '霜银', '乌木'];
@@ -31,14 +31,6 @@ const normalizeName = value => displayName(value).normalize('NFC');
 const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
 const nameDialog = $('nickname-dialog');
 const nameInput = $('solo-nickname');
-const crystalEffects = [
-  '指定一位有手牌的对手，本轮必须出牌。', '本轮逐席揭牌，公开每张牌的来源。',
-  '右邻随机出一张牌。', '左邻随机出一张牌。',
-  '联结两席，后行动的一席跟随先行动的一席出牌或跳过。', '你在本轮最后行动。',
-  '给另一席一张幽魂。', '左右邻席只要有手牌就必须出牌。',
-  '再次入夜。暗刃能看到白蔷薇和司教示意。', '全桌出牌后，可让一位对手换掉盖牌。',
-  '从对手手中随机抽看一张，然后归还。', '指定一位有手牌的对手，本轮必须出牌。',
-];
 let game;
 let nickname = '';
 try {
@@ -271,6 +263,10 @@ function render() {
   $('controls').dataset.phase = String(game.match.phase);
   $('arena').dataset.ended = String(Boolean(board.winner));
   $('count').disabled = game.started && !board.winner;
+  const announcement = swapAnnouncement(board, game.names);
+  const banner = $('swap-announcement');
+  if (banner.textContent !== announcement) banner.textContent = announcement;
+  banner.hidden = !announcement;
   $('phase').textContent = `第 ${board.round} 轮`;
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
