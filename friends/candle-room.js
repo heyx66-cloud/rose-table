@@ -1,6 +1,6 @@
 import {
-  arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=perspective1';
+  arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
+} from './table-art/first-person.js?v=inkperf1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -24,6 +24,7 @@ let leaving = false;
 let leaveGame;
 let polling = false;
 let clockOffset = 0;
+let paintedClockOffset = 0;
 let actionPending = false;
 let actionFailure;
 let timer;
@@ -174,6 +175,7 @@ function selectingCoin() {
 }
 
 function paintRoom() {
+  paintedClockOffset = clockOffset;
   const own = view.seats.find(seat => seat.number === view.self.number);
   const count = view.seats.length;
   const waiting = count < 5 ? `还差 ${5 - count} 人` : `${view.seats.filter(seat => seat.ready).length} / ${count} 人已准备`;
@@ -284,20 +286,18 @@ function paintRoom() {
       row.style.left = `${50 - 39 * Math.sin(angle)}%`;
       row.style.top = `${denseTableRows[count]?.[offset] ?? 49 + 38 * Math.cos(angle)}%`;
     }
-    const name = row.querySelector('.seat-name');
-    name.textContent = nickname;
-    name.title = nickname;
+    const publicSeat = board?.seats?.[seat.number - 1];
+    paintSeatName(row.querySelector('.seat-name'), nickname, publicSeat);
     const active = seat.number === view.match?.turn;
     row.dataset.active = String(active);
     const waitingStatus = seat.ready ? '已准备' : seat.number === 1 ? '房主' : '未准备';
-    const publicSeat = board?.seats?.[seat.number - 1];
     const seatPlay = board?.seatPlays?.[seat.number - 1];
     const play = paintSeatPlay(row, seatPlay);
     let matchStatus = publicSeat?.forced && !board.plays[seat.number - 1] ? '必出' : '';
     if (board?.winner && publicSeat?.role) matchStatus = publicSeat.role;
     const status = !seat.online ? (board && !board.winner ? '托管中' : '暂时离线') : running ? matchStatus : waitingStatus;
     row.querySelector('.seat-status').textContent = [status, !board && offset === 0 && '我'].filter(Boolean).join(' · ');
-    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, offset === 0 && '我的席位', seat.number === board?.coin && '持币', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', remembered && '已认过', status].filter(Boolean).join('，'));
+    row.setAttribute('aria-label', [`${seat.number} 号席`, nickname, publicSeat && publicSeat.count + ' 张手牌', publicSeat?.crystal && '有水晶', offset === 0 && '我的席位', seat.number === board?.coin && '持币', active && '行动中', play, isAwake && '睁眼', isSignaling && '示意', remembered && '已认过', status].filter(Boolean).join('，'));
   }
   paintChain(board?.linked);
   clearStarSpace(element('table-stage'));
@@ -353,7 +353,7 @@ function cardFace(card, playChoice) {
     face.dataset.playChoice = playChoice.id;
     face.addEventListener('click', () => {
       selectedPlay = selectedPlay === playChoice.id ? undefined : playChoice.id;
-      paintMatch();
+      updateChoiceControls();
     });
   }
   item.append(face);
@@ -365,7 +365,8 @@ function paintBoard(board) {
   paintBudSlots(element('match-score'), board);
   paintCrystals(element('crystal-trail'), board);
   setMessage('my-role', board?.role);
-  setMessage('my-crystal', board ? (board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书') : '');
+  paintHeldCrystal(element('held-crystal'), board?.crystal);
+  setMessage('my-crystal', board ? '魔法书' : '');
   for (const [id, names, sources] of [['revealed-tray', board?.revealed ?? [], board?.revealedBySeat], ['peek-tray', board?.peekCard ? [board.peekCard] : []]]) {
     const tray = element(id);
     const stamp = JSON.stringify([board?.round, names, sources]);
@@ -521,6 +522,10 @@ function paintMatch() {
     }
     element('match-choices').replaceChildren(...choices);
   }
+  updateChoiceControls();
+}
+
+function updateChoiceControls() {
   for (const choice of element('match-choices').children) {
     choice.disabled = actionPending || !connected || choice.dataset.choice === 'confirm-play' && !selectedPlay ||
       ['confirm-coin', 'confirm-seat'].includes(choice.dataset.choice) && !selectedSeat;
@@ -553,9 +558,12 @@ function accept(next) {
     element('my-crystal').setAttribute('aria-expanded', 'false');
     if (!leaving && element('leave-dialog').open) element('leave-dialog').close();
   }
+  // Presence and rematch availability can change even at the same revision.
+  const unchanged = connected && view && view.revision === next.revision &&
+    Math.abs(clockOffset - paintedClockOffset) < 100 && JSON.stringify(view) === JSON.stringify(next);
   view = next;
   connected = true;
-  paintRoom();
+  if (!unchanged) paintRoom();
   paintActionFailure();
 }
 

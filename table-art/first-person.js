@@ -10,6 +10,13 @@ export const crystalEffects = [
   '入夜，暗刃看白蔷薇和司教', '最后决定是否让某人替换出牌',
   '抽某人一张牌偷看', '指定某人必须出牌',
 ];
+export function paintHeldCrystal(node, number) {
+  const effect = crystalEffects[number - 1];
+  const text = effect ? number + '号 · ' + effect : '';
+  if (node.textContent !== text) node.textContent = text;
+  node.hidden = !text;
+}
+
 const crystalScenes = [
   ['◇', 'lock', ''],
   ['司教', '信者', '幽魂'],
@@ -28,6 +35,16 @@ const crystalRacks = new WeakMap();
 
 export function displayName(name) {
   return name.replaceAll('_', '').trim();
+}
+
+export function paintSeatName(label, nickname, seat) {
+  const gem = seat?.crystal ? '◇' : '';
+  const count = seat ? '（' + seat.count + '）' : '';
+  const [marker, name, remaining] = label.children;
+  if (marker.textContent !== gem) marker.textContent = gem;
+  if (name.textContent !== nickname) name.textContent = nickname;
+  if (remaining.textContent !== count) remaining.textContent = count;
+  label.title = [gem, nickname + count].filter(Boolean).join(' ');
 }
 
 function seatName(seat, names) {
@@ -177,14 +194,19 @@ export function paintAnnouncement(node, match, names, me) {
   const chunks = parts.map(part => {
     const element = typeof part === 'number' ? playerName(part, names) : document.createElement('span');
     const letters = Array.from(typeof part === 'number' ? element.textContent : part);
-    element.textContent = '';
+    const ink = document.createTextNode('');
+    element.replaceChildren(ink);
     visual.append(element);
-    return {element, letters};
+    return {ink, letters, shown:0};
   });
   function show(count) {
-    for (const {element, letters} of chunks) {
-      element.textContent = letters.slice(0, Math.max(0, count)).join('');
-      count -= letters.length;
+    for (const chunk of chunks) {
+      const visible = Math.min(chunk.letters.length, Math.max(0, count));
+      if (visible > chunk.shown) {
+        chunk.ink.appendData(chunk.letters.slice(chunk.shown, visible).join(''));
+        chunk.shown = visible;
+      }
+      count -= chunk.letters.length;
     }
   }
   state.finish = () => { cancelAnimationFrame(state.frame); show(Infinity); state.finish = null; };
@@ -307,13 +329,14 @@ export function fitSeatCards(table, pairs) {
   const occupied = Array.from(labels, el => el.getBoundingClientRect()).filter(r => r.width && r.height);
   const entries = pairs.map(([seat, slot]) => {
     const portrait = seat?.querySelector('.coven-portrait').getBoundingClientRect();
-    return {slot, rect: portrait, x: portrait ? portrait.left + portrait.width / 2 : centerX,
+    const w = slot.offsetWidth, h = slot.offsetHeight;
+    const origin = w && h ? slot.offsetParent?.getBoundingClientRect() : null;
+    return {slot, w, h, origin, rect: portrait, x: portrait ? portrait.left + portrait.width / 2 : centerX,
       y: portrait ? portrait.top + portrait.height / 2 : bounds.bottom - 3};
   });
   for (const entry of entries) {
-    const {slot, rect, x, y} = entry;
-    const w = slot.offsetWidth, h = slot.offsetHeight;
-    if (!w || !h) continue;
+    const {slot, rect, x, y, w, h, origin} = entry;
+    if (!origin) continue;
     let best;
     for (let step = 0; step < 24; step++) {
       const angle = step * Math.PI / 12;
@@ -338,7 +361,6 @@ export function fitSeatCards(table, pairs) {
     }
     if (!best) continue;
     occupied.push(best);
-    const origin = slot.offsetParent.getBoundingClientRect();
     slot.style.left = (best.left - origin.left) + 'px';
     slot.style.top = (best.top - origin.top) + 'px';
   }

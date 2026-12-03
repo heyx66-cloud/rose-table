@@ -1,6 +1,6 @@
 import {
-  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=perspective1';
+  clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
+} from './table-art/first-person.js?v=inkperf1';
 import { createSoloTable } from './solo-table.mjs?v=openinghands1';
 
 const $ = id => document.getElementById(id);
@@ -33,12 +33,6 @@ function enterTable(saved) {
   reset(saved);
 }
 
-function paintName(seat, name) {
-  const label = seat.querySelector('.seat-name');
-  label.textContent = name;
-  label.title = name;
-}
-
 function reset(saved) {
   game?.table.stop();
   const count = Number($('count').value);
@@ -61,16 +55,15 @@ function reset(saved) {
     render();
   }, saved);
   game = { names, table, started: Boolean(saved?.match.replies[0]), pending: false, selected: null,
-    seats: names.map((name, i) => makeSeat(name, i, count)),
+    seats: names.map((_, i) => makeSeat(i, count)),
     playSlots: names.map((_, i) => makePlaySlot(i)) };
   table.start();
 }
 
-function makeSeat(name, index, count) {
+function makeSeat(index, count) {
   const node = $('seat-template').content.firstElementChild.cloneNode(true);
   node.dataset.number = node.dataset.robe = String(index + 1);
   node.querySelector('.seat-plaque').textContent = String(index + 1).padStart(2, '0');
-  paintName(node, name);
   node.querySelector('button').addEventListener('click', () => pickSeat(index));
   $(index === 0 ? 'viewer-slot' : 'seats').append(node);
   positionAtSeat(node, index, count, 41, 38, 52);
@@ -127,6 +120,7 @@ function paintSeats() {
     const active = number === turn && !board.winner;
     const played = paintPlay(node, game.playSlots[i], board.seatPlays?.[i], anonymous);
     const seat = board.seats[i];
+    paintSeatName(node.querySelector('.seat-name'), game.names[i], seat);
     node.dataset.nightVisible = String(visible);
     const remembered = !night && board.rememberedSeats?.includes(number);
     node.dataset.remembered = String(Boolean(remembered));
@@ -241,7 +235,7 @@ function render() {
   const hasAnnouncement = paintAnnouncement($('swap-announcement'), game.match, game.names, 1);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
-  $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
+  paintHeldCrystal($('held-crystal'), board.crystal);
   paintBudSlots($('score'), board);
   paintCrystals($('crystal-trail'), board);
   const nightHint = $('night-indicator');
@@ -333,7 +327,7 @@ async function submit(choice, source, destination) {
   game.pending = true;
   $('next').disabled = $('pass').disabled = $('count').disabled = true;
   $('controls').querySelectorAll('#hand button, #action button').forEach(button => { button.disabled = true; });
-  paintSeats();
+  for (const seat of game.seats) seat.querySelector('button').disabled = true;
   if (source && destination) await flyBack(source, destination);
   if (active !== game) return;
   game.started = true;
