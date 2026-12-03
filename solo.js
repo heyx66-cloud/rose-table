@@ -1,7 +1,7 @@
-import { createSeatResult } from './table-art/seat-result.js?v=1';
+import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=identity1';
 import {
   clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=crystalB1';
+} from './table-art/first-person.js?v=identity1';
 import { createSoloTable } from './solo-table.mjs?v=crystalB1';
 
 const $ = id => document.getElementById(id);
@@ -14,6 +14,25 @@ const normalizeName = value => displayName(value).normalize('NFC');
 const validName = name => Boolean(name && [...name].length <= 16 && !/[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u.test(name));
 const nameDialog = $('nickname-dialog');
 const nameInput = $('solo-nickname');
+// Fresh tabs have their own solo table. Duplicated tabs share the opening
+// decision for the same saved deal and consume it through the normal rules.
+const receiptPrefix = 'rose-solo.opening-ready.';
+try {
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(receiptPrefix) && Number(localStorage.getItem(key)) <= Date.now()) localStorage.removeItem(key);
+  }
+} catch { /* Tab-local play still works. */ }
+const updateIdentity = createOpeningIdentity(decorateCard, () => {
+  const key = receiptPrefix + game.resultId;
+  const deadline = game.match.deadline;
+  submit('ready');
+  if (!openingIdentity(game.match)) {
+    try { localStorage.setItem(key, String(deadline)); } catch { /* Tab-local play still works. */ }
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.newValue && event.key === receiptPrefix + game?.resultId && openingIdentity(game?.match)) submit('ready');
+});
 const updateResult = createSeatResult('sessionStorage');
 let game;
 let nickname = '';
@@ -25,11 +44,13 @@ try {
 } catch { /* Storage is optional. */ }
 
 function requestName() {
+  $('nickname-form').insertBefore($('count'), $('nickname-form').querySelector('.nickname-actions'));
   nameInput.value = nickname;
   nameDialog.showModal();
 }
 
 function enterTable(saved) {
+  $('table-tools').prepend($('count'));
   $('table-tools').hidden = $('table-stage').hidden = $('controls').hidden = false;
   if (saved) $('count').value = saved.match.hands.length;
   reset(saved);
@@ -62,6 +83,9 @@ function reset(saved) {
     seats: names.map((_, i) => makeSeat(i, count)),
     playSlots: names.map((_, i) => makePlaySlot(i)) };
   table.start();
+  try {
+    if (saved && openingIdentity(game.match) && localStorage.getItem(receiptPrefix + resultId)) submit('ready');
+  } catch { /* Tab-local play still works. */ }
 }
 
 function makeSeat(index, count) {
@@ -270,10 +294,12 @@ function render() {
     return node;
   }));
 
+  const identity = openingIdentity(game.match);
+  updateIdentity(identity, game.pending);
   if (board.winner) {
     $('desc').textContent = `${label} · ${board.history.at(-1)}`;
     showNext('下一局', 'new-game', () => reset());
-  } else if (!prompt) {
+  } else if (identity || !prompt) {
     if (turn) $('desc').textContent = `${game.names[turn - 1]} · ${label}`;
   } else if (choices.some(({ id }) => id.startsWith('play:'))) {
     if (label === '替换盖牌') $('desc').textContent = prompt.text;
@@ -395,7 +421,7 @@ async function flyBack(from, to) {
   finally { fly.remove(); }
 }
 
-$('count').onchange = () => { if (!game.started) reset(); };
+$('count').onchange = () => { if (game && !game.started) reset(); };
 $('crystal').onclick = () => {
   const guide = $('spell-guide');
   guide.hidden = !guide.hidden;
@@ -445,7 +471,7 @@ window.addEventListener('resize', scheduleLayout);
 const layout = new ResizeObserver(scheduleLayout);
 layout.observe($('arena'));
 layout.observe($('controls'));
-installLocalArt();
+installLocalArt().then(() => { if (game?.match) updateIdentity(openingIdentity(game.match), game.pending); });
 let saved;
 try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch { /* Start a new table. */ }
 if (validName(saved?.nickname) && saved.match?.profile === 'rose-rc1-v1' && Array.isArray(saved.memories)) {

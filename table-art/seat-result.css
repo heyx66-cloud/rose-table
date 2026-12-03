@@ -100,3 +100,43 @@
   .seat-result[data-outcome="lose"] .result-emblem i::before { animation: none; opacity: .38; transform: scale(.57); }
   .seat-result .result-field { display: none; }
 }
+
+.opening-identity .result-panel {
+  width: min(calc(100% - 40px), 24rem);
+  padding: clamp(18px, 4vh, 38px) 16px clamp(18px, 3.4vh, 32px);
+}
+.opening-identity h2, .opening-identity #identity-team {
+  color: #eee0c5;
+  font: 400 clamp(18px, 5vw, 24px)/1.45 'Songti SC', SimSun, serif;
+  letter-spacing: .015em;
+}
+.opening-identity #identity-team { margin: 4px 0 0; font-size: clamp(16px, 4.6vw, 20px); }
+.seat-result[data-team="白蔷薇"] { --team-ink: #fff; }
+.seat-result[data-team="血刃"] { --team-ink: #ff8884; }
+.seat-result[data-outcome] h2, .seat-result[data-outcome] #seat-result-team { color: var(--team-ink); }
+.opening-identity strong { color: var(--team-ink); font: 400 1.23em/1 'ZCOOL XiaoWei', serif; }
+.table-hud .recognition-call {
+  font-size: clamp(14px, 3.7vw, 17px);
+  line-height: 1.45;
+}
+.coin-transfer .night-signals-note {
+  display: block;
+  margin-top: .3em;
+  color: #efe2ca;
+  font-size: .94em;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.opening-identity .identity-frame {
+  width: min(56vw, 28vh, 218px);
+  margin: clamp(12px, 2.6vh, 25px) auto;
+  border-radius: 5px;
+  box-shadow: 0 0 25px #c3955429, 0 7px 16px #10090791;
+  animation: identity-light .85s ease-out both;
+}
+.opening-identity .paper-card { box-sizing: border-box; width: 100%; aspect-ratio: 2/3; }
+.opening-identity .identity-message { margin: 0 0 12px; font: 14px/1.4 system-ui, sans-serif; letter-spacing: normal; }
+.opening-identity button:disabled { opacity: .65; }
+.private-art .opening-identity .paper-title, .private-art .opening-identity .paper-crest { visibility: hidden; }
+@keyframes identity-light { from { opacity: .7; filter: brightness(.78); } to { opacity: 1; filter: brightness(1); } }
+@media (prefers-reduced-motion: reduce) { .opening-identity .identity-frame { animation: none; } }

@@ -1,11 +1,12 @@
-import { createSeatResult } from './table-art/seat-result.js?v=1';
+import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=identity1';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=crystalB1';
+} from './table-art/first-person.js?v=identity1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
 const updateResult = createSeatResult('localStorage');
+const updateIdentity = createOpeningIdentity(decorateCard, () => takeChoice({id: 'ready'}));
 const seatKey = code => `br.room.v1.${code}`;
 const leaveKey = code => `br.room.v1.leaving.${code}`;
 const lastRoomKey = 'br.room.v1.last';
@@ -57,7 +58,7 @@ const denseTableRows = {
 };
 nicknameInput.value = displayName(readKey(nicknameKey) ?? '');
 nicknameInput.addEventListener('input', () => { nicknameEdited = true; });
-installLocalArt();
+installLocalArt().then(() => { if (view) updateChoiceControls(); });
 document.querySelector('.brand a').href = roomURL();
 let layoutFrame;
 function scheduleTableLayout() {
@@ -510,7 +511,8 @@ function paintMatch() {
     const hint = match?.board && (skillPrompt(match, view.seats.map(s => s.nickname)) ||
       (match.board.recognitionTotal ? match.label : ''));
     setMessage('match-prompt', match?.board ? element('swap-announcement').hidden && match.prompt && hint : match?.prompt?.text);
-    const choices = decisions.filter(choice => !match.board || !choice.id.startsWith('seat:') && !choice.id.startsWith('play:')).map(choice => {
+    const tableChoices = openingIdentity(match) ? [] : decisions;
+    const choices = tableChoices.filter(choice => !match.board || !choice.id.startsWith('seat:') && !choice.id.startsWith('play:')).map(choice => {
       const node = document.createElement('button');
       node.type = 'button';
       node.className = 'button primary';
@@ -555,6 +557,9 @@ function paintMatch() {
 }
 
 function updateChoiceControls() {
+  const identity = openingIdentity(view?.match);
+  const error = !connected ? '正在重连…' : actionFailure?.message;
+  updateIdentity(identity, actionPending || !connected, error || '');
   for (const choice of element('match-choices').children) {
     choice.disabled = actionPending || !connected || choice.dataset.choice === 'confirm-play' && !selectedPlay ||
       ['confirm-coin', 'confirm-seat'].includes(choice.dataset.choice) && !selectedSeat;
