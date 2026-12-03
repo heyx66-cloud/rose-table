@@ -70,7 +70,7 @@
 }
 .crystal-slots {
   display: grid; gap: var(--crystal-gap);
-  grid-template-columns: repeat(5, var(--crystal-width)); margin: 0; padding: 0; list-style: none;
+  grid-template-columns: repeat(var(--rounds), minmax(0, var(--crystal-width))); margin: 0; padding: 0; list-style: none;
 }
 .crystal-slot {
   position: relative; aspect-ratio: .78; border-radius: 5px; perspective: 260px;
@@ -147,13 +147,8 @@
   font: 650 clamp(7px,calc(var(--crystal-width) * .24),12px)/1 system-ui,sans-serif;
   color: #eee6d6;
 }
-.crystal-page {
-  position: absolute; bottom: calc(100% + 2px); min-width: 22px; min-height: 27px; padding: 0; border: 0; border-radius: 4px;
-  pointer-events: auto; background: #231a15e0; color: #f0dec7; font: 650 1.05rem/1 system-ui,sans-serif; cursor: pointer;
-}
-.crystal-page:first-child { left: 0; }
-.crystal-page:last-child { right: 0; }
-.crystal-page:disabled { opacity: .34; cursor: default; }
+.crystal-slot { border: 1px solid #99794d; }
+.crystal-slot.spent-unknown { display: grid; place-items: center; color: #e6c994; }
 .crystal-rack[data-moon-phase="preview"] [data-crystal="9"] .crystal-tile-face {
   box-shadow: 0 0 12px #caddff9e, inset 0 0 8px #caddff45;
   border-color: #e4e8fa; color: #fff2ba;
@@ -188,11 +183,6 @@
 .night-indicator.is-cue { background: #121a25; color: #fff1cc; font-size: 1.16rem; animation: night-cue .24s ease-out; }
 @keyframes night-cue { from { opacity: 0; translate: 0 5px; } }
 .table-hud:has(.night-indicator:not([hidden])) .table-center { visibility: hidden; }
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .table-center {
-  visibility: visible; align-content: center; translate: 0 -22px;
-}
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .round-label { display: none; }
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .night-indicator { translate: 0 27px; }
 .public-cards { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .public-cards > *, .public-cards .match-card { width: clamp(27px, 8vw, 47px); flex: 0 0 auto; }
 .public-cards:has(> :nth-child(6)) { display: grid; width: min(78%, 205px); grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -250,15 +240,21 @@
   --bud-width: 4.5px; font-size: .64rem; padding: 3px; column-gap: 3px;
 }
 .room.first-person .table-stage:has(#roster > :nth-child(7)) .bud-track { gap: 1px; }
-.room.first-person .stage-table { container-type: inline-size; }
-.room.first-person .stage-table .crystal-rack {
-  --crystal-width: clamp(18px, 5.9cqw, 32px); --crystal-gap: 2px;
+.room.first-person .stage-table {
+  container-type: size;
+  --crystal-width: clamp(23px, 7.45vw, 46px);
+  --rack-height: calc(31px + var(--crystal-width) / .78);
+  --rack-clearance: clamp(21px, calc(var(--table-portrait-width) * .68), 41px);
+  margin-block-start: calc(var(--rack-height) + var(--rack-clearance));
+  height: clamp(275px, calc(100svh - 250px - var(--rack-height)), 515px);
 }
-.room.first-person .stage-table:has(#roster > :nth-child(6)) #live-center:not(:has(.public-cards > *)) {
-  transform: translateY(-10px);
+.stage-table .round-rack {
+  position: absolute; bottom: calc(100% + var(--rack-clearance)); width: 100%; height: var(--rack-height);
+  display: grid; grid-template-columns: minmax(0,1fr); place-content: center; justify-items: center; gap: 3px;
 }
+.round-rack .crystal-rack { --crystal-width: inherit; --crystal-gap: 3px; }
+.round-rack .round-label { font-size: clamp(1.02rem, 4.6vw, 1.35rem); line-height: 1.16; }
 .first-person .hand-dock .viewer-slot { padding-block-start: clamp(19px, calc(var(--viewer-width) * .5), 30px); }
-.room.first-person > .table-stage { margin-block-start: 20px; }
 .seat-coin::before {
   content: ''; display: block; height: 100%;
   background: linear-gradient(145deg, #fffbd6 10%, #ffe273 42%, #ffb71e 72%, #ffd870);
@@ -371,24 +367,19 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   .first-person { --table-seat-width: 48px; --table-portrait-width: 34px; }
   .first-person .coven-table { inset-inline: 8%; }
   .crystal-rack { --crystal-width: clamp(22px, 8.15vw, 26px); --crystal-gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .crystal-rack { --crystal-width: 22px; --crystal-gap: 2px; }
-  .table-center:has(.crystal-page:not([hidden])) .round-label { font-size: 1rem; }
   .public-cards:has(> :nth-child(6)) { width: min(78%, 90px); gap: 2px; }
   .table-hud .table-center:has(.public-cards > :nth-child(6)) { gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .round-label { font-size: 1rem; }
 }
 @media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
   .first-person { --table-seat-width: clamp(43px, 13svh, 65px); --table-portrait-width: clamp(30px, 9svh, 44px); --hand-paper-width: clamp(39px, 13svh, 61px); }
   .first-person.stage-table { height: clamp(247px, calc(100svh - 66px), 485px); }
   .table-hud { inset: var(--hud-top, 22%) 16% 7%; gap: 3px; }
   .table-hud .table-center { gap: 2px; }
-  .table-center:has(.public-cards > *) .round-label { font-size: 1.05rem; }
   .public-cards > *, .public-cards .match-card { width: clamp(24px, 6vw, 36px); }
   .public-cards:has(> :nth-child(6)) { width: min(78%, clamp(90px, calc(40svh - 38px), 150px)); gap: 2px; }
   .public-cards:has(> :nth-child(6)) > * { width: 100%; }
   .first-person .public-cards > .match-card > small { font-size: .55rem; letter-spacing: 0; }
   .crystal-rack { --crystal-width: clamp(24px, 7.5svh, 39px); --crystal-gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .crystal-rack { --crystal-width: clamp(22px, 6.9svh, 30px); --crystal-gap: 2px; }
   .table-progress { padding: 3px 4px; --bud-width: 5px; font-size: .67rem; }
   .bud-row { grid-template-columns: max-content auto 21px; gap: 3px; }
   .bud-track { gap: 1px; }
@@ -401,3 +392,47 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
 }
 
 .swap-announcement { margin: 4px 0; padding: 4px 8px; border-inline-start: 2px solid #bea173; color: #ffe1ad; font-size: .94rem; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Reserve the middle of the table for the public reveal, including the seat labels on crystal 2. */
+#table-stage:has(#revealed-tray > *) .table-hud { inset: 0; display: block; }
+#table-stage:has(#revealed-tray > *) #match-score {
+  position: absolute; top: var(--score-top, 30%); left: 50%; translate: -50% 0;
+}
+#live-center:has(#revealed-tray > *) { display: block; position: absolute; top: var(--cards-top, 50%); width: 100%; }
+.stage-table:has(#revealed-tray > *) .seat { transition: none; animation: none; }
+#revealed-tray { display: flex; flex-wrap: wrap; gap: 3px; width: 52%; margin: 0 auto; }
+#revealed-tray > .match-card { position: relative; width: var(--reveal-width, 32px); }
+.stage-table:has(#revealed-tray > *) { min-height: 310px; }
+.stage-table:has(#revealed-tray > :nth-child(5)) { min-height: 355px; }
+.stage-table:has(#revealed-tray > :nth-child(8)) { min-height: 390px; }
+#revealed-tray .paper-title {
+  inset: auto 0 0; padding: 2px 0 3px; z-index: 1; opacity: 1;
+  white-space: normal; font-size: clamp(9px, 31cqw, 16px);
+  background: linear-gradient(transparent,#080604f5);
+}
+#revealed-tray > li > small {
+  position: absolute; top: 1px; right: 1px; padding: 1px 2px;
+  border-radius: 3px; color: #fff0cc; background: #291b16eb; font: 700 10px/1.15 system-ui,sans-serif;
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
+  .room.first-person .stage-table {
+    --crystal-width: clamp(18px, 5.5svh, 26px);
+    --rack-height: calc(5px + var(--crystal-width) / .78);
+    height: clamp(213px, calc(100svh - 82px - var(--rack-height)), 420px);
+    min-height: 0;
+  }
+  .stage-table .round-rack { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .round-rack .round-label { font-size: .88rem; }
+  .round-rack .crystal-rack { --crystal-gap: 2px; min-width: 0; }
+  .room.first-person:has(#revealed-tray > *) { grid-template-columns: minmax(0,1.5fr) minmax(0,.9fr); }
+  #table-stage:has(#revealed-tray > *) {
+    min-height: 0;
+    --table-portrait-width: clamp(23px, 7.4svh, 40px);
+    --table-seat-width: clamp(36px, 11svh, 55px);
+  }
+  .stage-table:has(#revealed-tray > *) .seat-clock { top: -4px; }
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 350px) {
+  #table-stage:has(#revealed-tray > :nth-child(5)) { min-height: 268px; }
+  #table-stage:has(#revealed-tray > :nth-child(8)) { min-height: 286px; }
+}

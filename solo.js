@@ -1,6 +1,6 @@
 import {
   clearStarSpace, crystalEffects, nominationAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=table74';
+} from './table-art/first-person.js?v=rounds8';
 import { createSoloTable } from './solo-table.mjs?v=table74';
 
 const $ = id => document.getElementById(id);
@@ -262,7 +262,7 @@ function render() {
   const banner = $('swap-announcement');
   if (banner.textContent !== announcement) banner.textContent = announcement;
   banner.hidden = !announcement;
-  $('phase').textContent = `第 ${board.round} 轮`;
+  $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
   $('crystal').textContent = board.crystal ? `◇ ${board.crystal} · 魔法书` : '魔法书';
   paintBudSlots($('score'), board);

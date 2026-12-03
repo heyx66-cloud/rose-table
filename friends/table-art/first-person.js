@@ -25,7 +25,6 @@ const crystalScenes = [
   ['', 'target', '◇'],
 ];
 const crystalRacks = new WeakMap();
-const slotsPerPage = 5;
 
 export function displayName(name) {
   return name.replaceAll('_', '').trim();
@@ -173,62 +172,40 @@ function crystalSlot(number, arriving) {
   return slot;
 }
 
-function crystalRack(node) {
+export function paintCrystals(node, board) {
+  node.hidden = !board;
+  if (!board) {
+    crystalRacks.delete(node);
+    node.replaceChildren();
+    return;
+  }
+  const total = board.seats.length;
+  const numbers = board.usedCrystals;
+  const spent = board.seats.filter(seat => !seat.crystal).length;
+  // Some older saves retained only the latest crystal, after earlier seats had spent theirs.
+  const missing = Math.max(0, spent - numbers.length);
+  const previous = crystalRacks.get(node);
+  const stamp = [total, missing, ...numbers].join(',');
+  node.dataset.moonPhase = board.spell !== 9 ? '' : board.crystalCue ? 'preview'
+    : board.night || board.nightCue ? 'night' : board.nightTotal ? 'prepare' : '';
+  node.dataset.latestCrystal = numbers.at(-1) ?? '';
+  if (previous?.stamp === stamp) return;
+  const arriving = previous?.spent === spent - 1;
   const list = document.createElement('ol');
   list.className = 'crystal-slots';
-  const state = { list, page: 0, history: null };
-  const move = (step, label) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'crystal-page';
-    button.textContent = step < 0 ? '‹' : '›';
-    button.setAttribute('aria-label', label);
-    button.addEventListener('click', () => {
-      const nextPage = state.page + step;
-      if (nextPage < 0 || nextPage > state.lastPage || node.dataset.moonPhase) return;
-      state.page = nextPage;
-      renderCrystalPage(node, state);
-    });
-    return button;
-  };
-  state.previous = move(-1, '上一组水晶');
-  state.next = move(1, '下一组水晶');
-  node.replaceChildren(state.previous, list, state.next);
-  crystalRacks.set(node, state);
-  return state;
-}
-
-function renderCrystalPage(node, state, latest = null) {
-  const start = state.page * slotsPerPage;
-  const numbers = state.history.slice(start, start + slotsPerPage);
-  state.list.setAttribute('aria-label', `第 ${state.page + 1} 组水晶`);
-  state.list.replaceChildren(...Array.from({length:slotsPerPage}, (_, i) => crystalSlot(numbers[i], numbers[i] === latest)));
-  node.dataset.page = String(state.page + 1);
-  state.previous.disabled = state.page === 0;
-  state.next.disabled = state.page === state.lastPage;
-}
-
-export function paintCrystals(node, board) {
-  const state = crystalRacks.get(node) ?? crystalRack(node);
-  node.hidden = !board;
-  if (!board) { state.history = null; return; }
-  const numbers = board.usedCrystals;
-  const previous = state.history;
-  const changed = !previous || previous.join(',') !== numbers.join(',');
-  const lastPage = Math.max(0, Math.ceil(numbers.length / slotsPerPage) - 1);
-  const moonPhase = board.spell !== 9 ? '' : board.crystalCue ? 'preview'
-    : board.night || board.nightCue ? 'night' : board.nightTotal ? 'prepare' : '';
-  node.dataset.moonPhase = moonPhase;
-  node.dataset.latestCrystal = numbers.at(-1) ?? '';
-  state.lastPage = lastPage;
-  if (changed || (moonPhase && state.page !== lastPage)) {
-    const arriving = previous && numbers.length === previous.length + 1 &&
-      previous.every((number, i) => number === numbers[i]) ? numbers.at(-1) : null;
-    state.history = numbers.slice();
-    state.page = lastPage;
-    renderCrystalPage(node, state, arriving);
+  list.style.setProperty('--rounds', total);
+  for (let i = 0; i < total; i++) {
+    const slot = crystalSlot(numbers[i - missing], arriving && i === spent - 1);
+    if (i < missing) {
+      slot.classList.add('spent-unknown');
+      slot.textContent = '◇';
+      slot.setAttribute('aria-label', '已用水晶，旧记录缺少编号');
+    }
+    list.append(slot);
   }
-  state.previous.hidden = state.next.hidden = !lastPage || Boolean(moonPhase);
+  node.setAttribute('aria-label', `水晶已用 ${spent} / ${total}`);
+  node.replaceChildren(list);
+  crystalRacks.set(node, {stamp, spent});
 }
 
 export function paintBudSlots(node, board) {

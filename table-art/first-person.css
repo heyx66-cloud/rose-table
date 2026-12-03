@@ -70,7 +70,7 @@
 }
 .crystal-slots {
   display: grid; gap: var(--crystal-gap);
-  grid-template-columns: repeat(5, var(--crystal-width)); margin: 0; padding: 0; list-style: none;
+  grid-template-columns: repeat(var(--rounds), minmax(0, var(--crystal-width))); margin: 0; padding: 0; list-style: none;
 }
 .crystal-slot {
   position: relative; aspect-ratio: .78; border-radius: 5px; perspective: 260px;
@@ -147,13 +147,8 @@
   font: 650 clamp(7px,calc(var(--crystal-width) * .24),12px)/1 system-ui,sans-serif;
   color: #eee6d6;
 }
-.crystal-page {
-  position: absolute; bottom: calc(100% + 2px); min-width: 22px; min-height: 27px; padding: 0; border: 0; border-radius: 4px;
-  pointer-events: auto; background: #231a15e0; color: #f0dec7; font: 650 1.05rem/1 system-ui,sans-serif; cursor: pointer;
-}
-.crystal-page:first-child { left: 0; }
-.crystal-page:last-child { right: 0; }
-.crystal-page:disabled { opacity: .34; cursor: default; }
+.crystal-slot { border: 1px solid #99794d; }
+.crystal-slot.spent-unknown { display: grid; place-items: center; color: #e6c994; }
 .crystal-rack[data-moon-phase="preview"] [data-crystal="9"] .crystal-tile-face {
   box-shadow: 0 0 12px #caddff9e, inset 0 0 8px #caddff45;
   border-color: #e4e8fa; color: #fff2ba;
@@ -188,11 +183,6 @@
 .night-indicator.is-cue { background: #121a25; color: #fff1cc; font-size: 1.16rem; animation: night-cue .24s ease-out; }
 @keyframes night-cue { from { opacity: 0; translate: 0 5px; } }
 .table-hud:has(.night-indicator:not([hidden])) .table-center { visibility: hidden; }
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .table-center {
-  visibility: visible; align-content: center; translate: 0 -22px;
-}
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .round-label { display: none; }
-.table-hud:has(.crystal-rack:is([data-moon-phase="prepare"],[data-moon-phase="night"])) .night-indicator { translate: 0 27px; }
 .public-cards { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .public-cards > *, .public-cards .match-card { width: clamp(27px, 8vw, 47px); flex: 0 0 auto; }
 .public-cards:has(> :nth-child(6)) { display: grid; width: min(78%, 205px); grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -356,24 +346,19 @@ button.paper-card[aria-pressed="true"] { transform: translateY(-5px); border-col
   .first-person { --table-seat-width: 48px; --table-portrait-width: 34px; }
   .first-person .coven-table { inset-inline: 8%; }
   .crystal-rack { --crystal-width: clamp(22px, 8.15vw, 26px); --crystal-gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .crystal-rack { --crystal-width: 22px; --crystal-gap: 2px; }
-  .table-center:has(.crystal-page:not([hidden])) .round-label { font-size: 1rem; }
   .public-cards:has(> :nth-child(6)) { width: min(78%, 90px); gap: 2px; }
   .table-hud .table-center:has(.public-cards > :nth-child(6)) { gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .round-label { font-size: 1rem; }
 }
 @media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
   .first-person { --table-seat-width: clamp(43px, 13svh, 65px); --table-portrait-width: clamp(30px, 9svh, 44px); --hand-paper-width: clamp(39px, 13svh, 61px); }
   .first-person.stage-table { height: clamp(247px, calc(100svh - 66px), 485px); }
   .table-hud { inset: var(--hud-top, 22%) 16% 7%; gap: 3px; }
   .table-hud .table-center { gap: 2px; }
-  .table-center:has(.public-cards > *) .round-label { font-size: 1.05rem; }
   .public-cards > *, .public-cards .match-card { width: clamp(24px, 6vw, 36px); }
   .public-cards:has(> :nth-child(6)) { width: min(78%, clamp(90px, calc(40svh - 38px), 150px)); gap: 2px; }
   .public-cards:has(> :nth-child(6)) > * { width: 100%; }
   .first-person .public-cards > .match-card > small { font-size: .55rem; letter-spacing: 0; }
   .crystal-rack { --crystal-width: clamp(24px, 7.5svh, 39px); --crystal-gap: 3px; }
-  .table-center:has(.public-cards > :nth-child(6)) .crystal-rack { --crystal-width: clamp(22px, 6.9svh, 30px); --crystal-gap: 2px; }
   .table-progress { padding: 3px 4px; --bud-width: 5px; font-size: .67rem; }
   .bud-row { grid-template-columns: max-content auto 21px; gap: 3px; }
   .bud-track { gap: 1px; }

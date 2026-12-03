@@ -1,6 +1,6 @@
 import {
   arrangeSeat, clearStarSpace, crystalEffects, nominationAnnouncement, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, seatPoint,
-} from './table-art/first-person.js?v=table74';
+} from './table-art/first-person.js?v=rounds8';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -46,6 +46,7 @@ document.querySelector('.brand a').href = roomURL();
 new ResizeObserver(() => {
   paintChain(view?.match?.board?.linked);
   clearStarSpace(element('table-stage'));
+  fitReveal();
 }).observe(element('table-stage'));
 element('roster').addEventListener('transitionend', event => {
   if (event.propertyName === 'top' || event.propertyName === 'left') paintChain(view?.match?.board?.linked);
@@ -197,7 +198,8 @@ function paintRoom() {
   element('table-center').hidden = Boolean(board);
   element('live-center').hidden = !board;
   setMessage('swap-announcement', nominationAnnouncement(board, view.seats.map(seat => seat.nickname)));
-  setMessage('live-round', board ? `第 ${board.round} 轮` : '');
+  element('round-rack').hidden = !board;
+  setMessage('live-round', board ? `第 ${board.round} / ${board.seats.length} 轮` : '');
   setMessage('night-indicator', nightStatus(board));
   element('night-indicator').classList.toggle('is-cue', Boolean(board?.nightCue));
   element('phase-title').textContent = unavailable || view.match?.label || '等候阶段';
@@ -272,7 +274,8 @@ function paintRoom() {
     row.dataset.active = String(active);
     const waitingStatus = seat.ready ? '已准备' : seat.number === 1 ? '房主' : '未准备';
     const publicSeat = board?.seats?.[seat.number - 1];
-    const play = paintSeatPlay(row, board?.seatPlays?.[seat.number - 1]);
+    const seatPlay = board?.seatPlays?.[seat.number - 1];
+    const play = paintSeatPlay(row, board?.revealed && seatPlay?.face ? 'played' : seatPlay);
     let matchStatus = publicSeat?.forced && !board.plays[seat.number - 1] ? '必出' : '';
     if (board?.winner && publicSeat?.role) matchStatus = publicSeat.role;
     const status = !seat.online ? (board && !board.winner ? '托管中' : '暂时离线') : running ? matchStatus : waitingStatus;
@@ -281,6 +284,53 @@ function paintRoom() {
   }
   paintChain(board?.linked);
   clearStarSpace(element('table-stage'));
+  fitReveal();
+}
+
+// Fit the public cards between the occupied seats. Each row is centered, even the last one.
+function fitReveal() {
+  const tray = element('revealed-tray');
+  if (tray.hidden || !tray.childElementCount) return;
+  const stage = element('table-stage');
+  const table = stage.getBoundingClientRect();
+  if (!table.width) return;
+  const score = element('match-score').getBoundingClientRect();
+  const obstacles = Array.from(stage.querySelectorAll(
+    '#roster :is(.seat-avatar,.seat-token,.seat-number,.seat-name,.seat-status,.seat-decision,.seat-clock,.seat-coin)'
+  ), node => node.getBoundingClientRect()).filter(box => box.width && box.height);
+  const collides = (left, top, width, height) => obstacles.some(box =>
+    left < box.right + 2 && left + width > box.left - 2 && top < box.bottom + 2 && top + height > box.top - 2);
+  const count = tray.childElementCount;
+  const center = table.left + table.width / 2;
+  const gap = 3;
+  let best;
+  for (let cols = Math.min(6, count); cols >= 1; cols--) {
+    const rows = Math.ceil(count / cols);
+    const maxWidth = Math.min(74, table.width * .16, (table.width * .66 - (cols - 1) * gap) / cols);
+    for (let width = Math.floor(maxWidth); width >= (best?.width ?? 16); width--) {
+      const height = width * 1.5;
+      const group = score.height + gap + rows * (height + gap) - gap;
+      const firstTop = table.top + table.height * .15;
+      const lastTop = table.top + table.height * .94 - group;
+      for (let top = firstTop; top <= lastTop; top += 3) {
+        if (collides(center - score.width / 2, top, score.width, score.height)) continue;
+        const cardsTop = top + score.height + gap;
+        let clear = true;
+        for (let row = 0; row < rows && clear; row++) {
+          const rowWidth = Math.min(cols, count - row * cols) * (width + gap) - gap;
+          clear = !collides(center - rowWidth / 2, cardsTop + row * (height + gap), rowWidth, height);
+        }
+        if (!clear) continue;
+        const distance = Math.abs(top + group / 2 - (table.top + table.height * .52));
+        if (!best || width > best.width || distance < best.distance) best = {width, cols, top, cardsTop, distance};
+      }
+    }
+  }
+  if (!best) return;
+  stage.style.setProperty('--score-top', (best.top - table.top) + 'px');
+  stage.style.setProperty('--cards-top', (best.cardsTop - table.top) + 'px');
+  tray.style.width = (best.cols * (best.width + gap) - gap) + 'px';
+  tray.style.setProperty('--reveal-width', best.width + 'px');
 }
 
 function paintChain(linked) {

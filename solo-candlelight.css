@@ -138,15 +138,13 @@ footer button { flex: 1 1 0; }
 }
 .table-meta {
   height: var(--table-meta-height); display: grid; gap: 3px;
-  place-content: center; justify-items: center; position: relative; z-index: 1;
+  grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; position: relative; z-index: 1;
 }
 .table-meta .round-label { font-size: clamp(1.02rem, 4.6vw, 1.35rem); line-height: 1.16; }
 .table-meta .crystal-rack { --crystal-gap: 3px; --crystal-width: inherit; }
-.night-ritual .table-meta { visibility: hidden; }
 .table-stage:not(.night-ritual) { --star-space: 28px; }
 .table-stage .table-meta { margin-bottom: var(--star-space, 0px); }
 .game.night .hand-dock .viewer-slot { padding-block-start: 0; }
-.night-ritual .table-meta :is([data-moon-phase="prepare"], [data-moon-phase="night"]) { visibility: visible; }
 #arena {
   container-type: size;
   height: clamp(calc(205px + var(--extra-seats) * 4px), calc(100svh - 267px - var(--table-meta-height) - var(--star-space, 0px)), 515px);
