@@ -1,3 +1,5 @@
+import { swapNomination } from './first-person.js?v=crystal910&ink=1';
+
 const factions = new Map([
   ['白蔷薇', '白蔷薇'], ['司教', '白蔷薇'], ['信者', '白蔷薇'],
   ['双刃', '血刃'], ['暗刃', '血刃'], ['巨刃', '血刃'],
@@ -106,6 +108,7 @@ function makeDialog() {
           <p id="seat-result-team"></p>
         </div>
       </header>
+      <p class="result-nomination" hidden></p>
       <ol class="result-roster" aria-label="本局席位评价"></ol>
       <div class="rating-error" role="status"></div>
       <form method="dialog"><button autofocus>返回牌桌</button></form>
@@ -210,6 +213,9 @@ export function createSeatResult(storageName, rate) {
     art.alt = winner === '白蔷薇' ? '白蔷薇献入圣杯' : '血刃截断白蔷薇的献祭';
     dialog.querySelector('h2').textContent = won ? 'YOU WIN' : 'YOU LOSE';
     dialog.querySelector('p').textContent = team + '方' + (won ? '胜利' : '失败');
+    const nomination = dialog.querySelector('.result-nomination');
+    nomination.textContent = swapNomination(board, self);
+    nomination.hidden = !nomination.textContent;
     makeRows();
     paintRows();
     const field = dialog.querySelector('.result-field');

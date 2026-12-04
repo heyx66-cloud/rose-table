@@ -88,14 +88,16 @@
   line-height: 1.45;
 }
 .recognition-call > span { display: inline-block; }
-.coin-transfer .night-signals-note {
-  display: block;
-  margin-top: .3em;
-  color: #efe2ca;
-  font-size: .94em;
-  font-weight: 400;
-  text-wrap: balance;
+/* The former private note occupied 17 full-width characters. Hidden full-width marks
+   keep its natural wrapping at every width without repeating the role hint. */
+.table-hud .dark-recognition { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.dark-recognition > span, .dark-recognition::before { grid-area: 1 / 1; }
+.dark-recognition::before {
+  content: '〇〇〇〇〇〇〇〇〇〇〇〇〇〇〇〇〇';
+  visibility: hidden; overflow-wrap: anywhere; min-width: 0; max-width: 100%;
+  font-size: .94em; line-height: 1.45; padding-top: 1.843em;
 }
+.result-panel .result-nomination { margin: 0 0 .5em; font-size: .94rem; }
 .opening-identity .identity-frame {
   width: min(56vw, 28vh, 218px);
   margin: clamp(12px, 2.6vh, 25px) auto;

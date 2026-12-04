@@ -103,31 +103,39 @@ export function recognitionRoles(board) {
   return roles;
 }
 
+function seesDarkSignals(board) {
+  return board?.night && board.spell === 9 && board.role === '暗刃' && board.signals?.length === 2;
+}
+
+export function swapNomination(board, viewer, choosing = false) {
+  if (board?.spell !== 10 || !board.swapTarget) return '';
+  const target = board.swapTarget === viewer ? '你' : board.swapTarget + '号';
+  const instruction = board.swapTarget === viewer && choosing ? '，请选择一张手牌' : '';
+  return board.coin + '号指定' + target + '替换出牌' + instruction;
+}
+
 export function paintTransfer(node, board) {
   if (!node) return;
   const roles = recognitionRoles(board);
   node.classList.toggle('recognition-call', roles.length > 0);
   if (roles.length) {
-    const privateNote = board.spell === 9 && board.role === '暗刃' && board.signals?.length === 2;
+    const privateNote = seesDarkSignals(board);
     const stamp = roles.join('/') + (privateNote ? '/signals' : '');
     if (node.dataset.transfer === stamp) return;
     node.dataset.transfer = stamp;
+    node.classList.toggle('dark-recognition', privateNote);
     node.hidden = false;
-    const phrases = roles.map((role, i) => i < roles.length - 1 ? role + '、' : role);
-    phrases.push('请睁眼');
+    const phrases = privateNote ? ['暗刃请睁眼'] : [
+      ...roles.map((role, i) => i < roles.length - 1 ? role + '、' : role), '请睁眼',
+    ];
     node.replaceChildren(...phrases.map(text => {
       const phrase = document.createElement('span');
       phrase.textContent = text;
       return phrase;
     }));
-    if (privateNote) {
-      const note = document.createElement('small');
-      note.className = 'night-signals-note';
-      note.textContent = '亮起的两位玩家分别是白蔷薇和司教。';
-      node.append(note);
-    }
     return;
   }
+  node.classList.remove('dark-recognition');
   const effect = crystalEffects[board?.spell - 1];
   const visible = Boolean(effect && (board.openingCoin || board.coinFrom));
   const stamp = visible ? [board.coinFrom || 0, board.coin, board.spell].join('/') : '';
@@ -155,15 +163,13 @@ function announcementParts(match, me, names) {
   const who = n => n === me ? ['你（', n, '）'] : [n];
   const from = who(actor);
   const played = b.seatPlays;
-  const target = b.forcedTarget || b.swapTarget;
+  const nomination = swapNomination(b, me, kind === '替换盖牌' && Boolean(match.prompt));
+  if (nomination) return [nomination];
+  const target = b.forcedTarget;
   if (target) {
-    const action = b.forcedTarget ? '本轮必须出牌'
-      : kind === '替换盖牌' ? '替换盖牌' : '完成了换牌';
-    const next = target === me && match.prompt && ['秘密出牌','替换盖牌'].includes(kind)
-      ? '，请选择一张手牌。' : '。';
-    if (target === actor) return [...from, b.swapTarget && kind !== '替换盖牌' ? ' 已完成自己的换牌。' : ' 指定自己' + action + next];
-    if (b.swapTarget && kind !== '替换盖牌') return [...from, ' 指定的 ', ...who(target), ' 已完成换牌。'];
-    return [...from, ' 指定 ', ...who(target), ' ' + action + next];
+    const next = target === me && match.prompt && kind === '秘密出牌' ? '，请选择一张手牌。' : '。';
+    if (target === actor) return [...from, ' 指定自己本轮必须出牌' + next];
+    return [...from, ' 指定 ', ...who(target), ' 本轮必须出牌' + next];
   }
   const gift = b.ghostGift;
   if (gift?.round === b.round) {
@@ -201,11 +207,12 @@ function announcementParts(match, me, names) {
     }
     return parts;
   }
-  if (b.spell === 10 && b.revealed) return [...from, ' 的换牌阶段已结束，本轮没有换牌。'];
+  if (b.spell === 10 && b.revealed) return b.swapUnrecorded ? ['本轮换牌阶段已结束。']
+    : [...from, ' 的换牌阶段已结束，本轮没有换牌。'];
   if (b.spell === 2 && b.revealed) return [...from, ' 发动的水晶让本轮盖牌按出牌顺序公开。'];
   if (b.spell === 6 && played && !b.revealed) return [...from,
     actor === me && match.prompt ? ' 最后行动，请决定是否出牌。' : ' 将在本轮最后决定是否出牌。'];
-  if (b.spell === 9 && b.night && match.prompt) return [...from, ' 发动了入夜水晶，请看示意席位，再确认已认人。'];
+  if (seesDarkSignals(b)) return ['亮起的两位玩家分别是白蔷薇和司教。'];
   if (actor === me && match.prompt && !['传递奉献硬币','准备闭眼'].includes(kind) && !b.night) {
     const hint = skillPrompt(match, names);
     if (hint) return [...from, ' · ' + hint];
@@ -229,12 +236,14 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
   announcements.set(node, state);
   const inspectionResult = ['drawn', 'returned'].includes(match?.board?.inspection);
   let replay = false;
-  if (inspectionResult) {
-    const receiptKey = 'rose.inspection.' + JSON.stringify([gameKey, me]);
+  const nomination = Boolean(match?.board?.swapTarget);
+  if (inspectionResult || nomination) {
+    const receiptKey = (nomination ? 'rose.nomination.' : 'rose.inspection.') + JSON.stringify([gameKey, me]);
     const round = String(match.board.round);
     try {
-      replay = localStorage.getItem(receiptKey) === round;
-      if (!replay) localStorage.setItem(receiptKey, round);
+      const storage = nomination ? sessionStorage : localStorage;
+      replay = storage.getItem(receiptKey) === round;
+      if (!replay) storage.setItem(receiptKey, round);
     } catch { /* The persistent message still renders without storage. */ }
   }
   node.setAttribute('aria-live', replay ? 'off' : 'polite');
@@ -268,7 +277,7 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
     }
   }
   state.finish = () => { cancelAnimationFrame(state.frame); show(Infinity); state.finish = null; };
-  if (inspectionResult || match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
+  if (inspectionResult || nomination || match.prompt || matchMedia('(prefers-reduced-motion: reduce)').matches) state.finish();
   else {
     const started = performance.now();
     const interval = Math.min(20, 240 / text.length);

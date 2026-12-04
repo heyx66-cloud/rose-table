@@ -1,5 +1,5 @@
 import { advanceMatchClock, applyMatchChoice, matchView, newMatch, randomIndex, randomMatchChoice } from './rules/match.mjs?v=perspective1';
-import { roseProfile } from './rules/rose.mjs?v=identity1';
+import { roseProfile } from './rules/rose.mjs?v=crystal910';
 import { resultRatings, setResultRating } from './rules/result-ratings.mjs';
 
 const blades = new Set(['双刃', '暗刃', '巨刃']);

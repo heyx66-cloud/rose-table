@@ -230,7 +230,10 @@ function playStep(m) {
 
 function swapTargetStep(m) {
   const eligible = allSeats(m).filter(i => m.plays[i]?.card && m.hands[i].length);
-  if (!eligible.length) return reveal(m);
+  if (!eligible.length) {
+    m.swappedSeat = null;
+    return reveal(m);
+  }
   return phaseFor(m, 'swapTarget', '揭牌前换牌', m.coin, '选择换牌席位，或不换牌。',
     [...eligible.map(seatOption), option('skip', '不换牌')]);
 }
@@ -277,12 +280,20 @@ function finishRecognition(m, now) {
 function publicSwapTarget(m) {
   if (m.spell !== 10) return;
   if (m.step.kind === 'swap') return m.step.turn;
-  if (m.swappedSeat) return m.swappedSeat;
-  // Legacy reveals kept the holder's nomination two phases before the reveal.
+  if (m.swappedSeat === null || Number.isInteger(m.swappedSeat)) return m.swappedSeat;
+  if (!['reveal','end'].includes(m.step.kind)) return;
+  // Old snapshots lack the outcome. Use surviving receipts only where they
+  // distinguish a replacement from the final original play or a skipped swap.
   const last = m.replies[m.coin];
-  if (['reveal', 'end'].includes(m.step.kind) && last?.phase === m.phase - 2 && last.choice.startsWith('seat:')) {
-    return Number(last.choice.slice(5)) + 1;
-  }
+  if (last?.phase === m.phase - 2 && last.choice.startsWith('seat:')) return Number(last.choice.slice(5)) + 1;
+  if (last?.phase === m.phase - 1 && last.choice === 'skip') return null;
+  const eligible = allSeats(m).filter(i => m.plays[i]?.card && m.hands[i].length);
+  if (!eligible.length) return null;
+  const replacement = eligible.find(i => m.replies[i]?.phase === m.phase - 1 && m.replies[i].choice.startsWith('play:'));
+  if (replacement === undefined) return;
+  // Before self-nomination existed, a sole holder could play and reveal directly.
+  // The holder plays first on 10, so a later participant rules that out.
+  if (replacement !== m.coin || allSeats(m).some(i => i !== m.coin && (m.plays[i]?.card || m.hands[i].length))) return replacement + 1;
 }
 
 function advanceRose(m, actor, choice, now, automated) {
@@ -329,6 +340,7 @@ function advanceRose(m, actor, choice, now, automated) {
     m.position++;
     next = playStep(m);
   } else if (kind === 'swapTarget') {
+    m.swappedSeat = choice === 'skip' ? null : number + 1;
     next = choice === 'skip' ? reveal(m) : phaseFor(m,'swap','替换盖牌',number,'选择换上桌的一张手牌。',m.hands[number].map((c,i) => option('play:'+i,c.label)));
   } else if (kind === 'swap') {
     m.swappedSeat = actor + 1;
@@ -358,6 +370,7 @@ function roseView(m, seat) {
     ...(inspection && {inspection, ...(seat === m.peekTarget && {myHandInspected:true})}),
     ...(m.coinFrom && !isRevealed && !m.plays.some(play => play?.card) && {coinFrom:m.coinFrom}),
     ...(swapTarget && {swapTarget}),
+    ...(m.spell === 10 && isRevealed && swapTarget === undefined && {swapUnrecorded:true}),
     ...(m.ghostGift && {ghostGift:m.ghostGift}),
     ...([1, 12].includes(m.spell) && m.forced.length && {forcedTarget:m.forced[0] + 1}),
     signals: signals.map(i => i + 1),

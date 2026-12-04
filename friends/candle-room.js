@@ -1,7 +1,7 @@
-import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=ratings1';
+import { createSeatResult, createOpeningIdentity, openingIdentity } from './table-art/seat-result.js?v=crystal910';
 import {
   arrangeSeat, clearStarSpace, fitSeatCards, fitPublicCards, skillPrompt, crystalEffects, paintHeldCrystal, paintSeatName, paintAnnouncement, paintTransfer, roundHistory, decorateCard, displayName, installLocalArt, nightStatus, paintBudSlots, paintCrystals, paintSeatChoice, paintSeatClock, paintSeatPlay, privateCardFragment, rememberedDeck, seatPoint,
-} from './table-art/first-person.js?v=identity1&ink=1';
+} from './table-art/first-person.js?v=crystal910&ink=1';
 
 const element = id => document.getElementById(id);
 const codePattern = /^[23456789A-HJ-NP-Z]{10}$/;
@@ -664,7 +664,7 @@ function pollInterval() {
   const match = view?.match;
   const board = match?.board;
   // Look for the transfer while the holder is choosing, as well as during its cue.
-  if (match?.label === '传递奉献硬币' || board?.night || board?.nightCue || board?.coinCue || board?.crystalCue) return 350;
+  if (match?.label === '揭牌前换牌' || match?.label === '传递奉献硬币' || board?.night || board?.nightCue || board?.coinCue || board?.crystalCue) return 350;
   return 1200;
 }
 
