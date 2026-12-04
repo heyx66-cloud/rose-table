@@ -137,7 +137,7 @@ async function request(path, bearer, payload = {}) {
       method: 'POST',
       headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-      cache: 'no-store',
+      // The API marks every POST response private, no-store. Let the browser reuse its CORS preflight.
       credentials: 'omit',
       redirect: 'error',
       signal: controller.signal,
