@@ -396,6 +396,7 @@ button.card-face:hover { transform: translateY(-2px); }
 .ritual.first-person #match-private { padding: 7px 9px; gap: 4px; background: linear-gradient(125deg,#2a1e18ee,#19110de8); }
 .first-person .hand-heading { min-height: 32px; gap: 8px; }
 .first-person #my-role { color: #f1d5a5; font-weight: 700; }
+.hand-heading > #held-crystal::before { transform: translateY(.13em); }
 .first-person #my-crystal { min-height: 32px; color: #ecdbbe; background: #362a24; border-color: transparent; }
 .first-person .match-hand.hand-cards { flex-wrap: nowrap; gap: 4px; }
 .first-person .card-face.paper-card { display: block; padding: 0; border-width: 1px; border-style: solid; aspect-ratio: 2/3; }
