@@ -270,7 +270,8 @@ function render() {
   const hasAnnouncement = paintAnnouncement($('swap-announcement'), game.match, game.names, 1, game.resultId);
   $('phase').textContent = `第 ${board.round} / ${board.seats.length} 轮`;
   $('role').textContent = board.role;
-  paintHeldCrystal($('held-crystal'), board.crystal);
+  const activeSpell = !board.winner && board.coin === 1 ? board.spell : null;
+  paintHeldCrystal($('held-crystal'), board.crystal ?? activeSpell);
   paintBudSlots($('score'), board);
   paintCrystals($('crystal-trail'), board);
   const nightHint = $('night-indicator');

@@ -409,7 +409,8 @@ function paintBoard(board) {
   paintBudSlots(element('match-score'), board);
   paintCrystals(element('crystal-trail'), board);
   setMessage('my-role', board?.role);
-  paintHeldCrystal(element('held-crystal'), board?.crystal);
+  const activeSpell = board && !board.winner && board.coin === view?.self?.number ? board.spell : null;
+  paintHeldCrystal(element('held-crystal'), board?.crystal ?? activeSpell);
   setMessage('my-crystal', board ? '魔法书' : '');
   for (const [id, names, sources] of [['revealed-tray', board?.revealed ?? [], board?.revealedBySeat], ['peek-tray', board?.peekCard ? [board.peekCard] : []]]) {
     const tray = element(id);
