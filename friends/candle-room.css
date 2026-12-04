@@ -287,6 +287,7 @@ form > .primary { margin-top: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .seat-candle::before { animation-name: none !important; }
 }
 
 .seat-medallion {
@@ -325,7 +326,7 @@ form > .primary { margin-top: 6px; }
 .night .hood-eyes::before, .night .hood-eyes::after { background: #ffd387; box-shadow: 0 0 4px #ffac45; }
 .seat-candle { display: none; position: absolute; left: 9%; bottom: 22%; background: linear-gradient(90deg,#865e40,#e1c497 50%,#6c4831); width: 6px; height: 9px; border-radius: 1px; }
 .night .seat-candle, [data-remembered="true"] .seat-candle { display: block; }
-:is([data-night-visible="true"], [data-remembered="true"]) .seat-candle::before {
+:is([data-night-visible="true"], [data-signaling="true"], [data-remembered="true"]) .seat-candle::before {
   content: ''; position: absolute; left: 0; bottom: 100%; width: 6px; height: 9px;
   background: linear-gradient(#ff9f40,#fff1b3 68%,#ed9229); border-radius: 80% 15% 65% 45%;
   box-shadow: 0 0 6px 2px #e7a6539c, 0 2px 10px #faac5170;
