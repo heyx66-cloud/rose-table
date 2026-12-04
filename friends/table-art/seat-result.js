@@ -1,4 +1,4 @@
-import { swapNomination } from './first-person.js?v=crystal910&ink=1';
+import { swapNomination } from './first-person.js?v=paper-roles';
 
 const factions = new Map([
   ['白蔷薇', '白蔷薇'], ['司教', '白蔷薇'], ['信者', '白蔷薇'],

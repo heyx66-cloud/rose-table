@@ -107,11 +107,20 @@ function seesDarkSignals(board) {
   return board?.night && board.spell === 9 && board.role === '暗刃' && board.signals?.length === 2;
 }
 
-export function swapNomination(board, viewer, choosing = false) {
-  if (board?.spell !== 10 || !board.swapTarget) return '';
+const initiator = text => ({style: 'event-player', text});
+const recipient = text => ({style: 'event-target', text});
+const inspectedCard = face => ({style: 'inspected-face', text: '【' + face + '】'});
+const partText = part => typeof part === 'string' ? part : part.text;
+
+function nominationParts(board, viewer, choosing) {
+  if (board?.spell !== 10 || !board.swapTarget) return [];
   const target = board.swapTarget === viewer ? '你' : board.swapTarget + '号';
   const instruction = board.swapTarget === viewer && choosing ? '，请选择一张手牌' : '';
-  return board.coin + '号指定' + target + '替换出牌' + instruction;
+  return [initiator(board.coin + '号'), '指定', recipient(target), '替换出牌' + instruction];
+}
+
+export function swapNomination(board, viewer, choosing = false) {
+  return nominationParts(board, viewer, choosing).map(partText).join('');
 }
 
 export function paintTransfer(node, board) {
@@ -160,62 +169,65 @@ function announcementParts(match, me, names) {
   if (!b?.spell) return [];
   const actor = b.coin;
   const kind = match.label;
-  const who = n => n === me ? ['你（', n, '）'] : [n];
-  const from = who(actor);
+  const who = n => n === me ? '你（' + seatName(n, names) + '）' : seatName(n, names);
+  const from = initiator(who(actor));
+  const to = n => recipient(who(n));
   const played = b.seatPlays;
-  const nomination = swapNomination(b, me, kind === '替换盖牌' && Boolean(match.prompt));
-  if (nomination) return [nomination];
+  const nomination = nominationParts(b, me, kind === '替换盖牌' && Boolean(match.prompt));
+  if (nomination.length) return nomination;
   const target = b.forcedTarget;
   if (target) {
     const next = target === me && match.prompt && kind === '秘密出牌' ? '，请选择一张手牌。' : '。';
-    if (target === actor) return [...from, ' 指定自己本轮必须出牌' + next];
-    return [...from, ' 指定 ', ...who(target), ' 本轮必须出牌' + next];
+    if (target === actor) return [from, ' 指定', recipient('自己'), '本轮必须出牌' + next];
+    return [from, ' 指定 ', to(target), ' 本轮必须出牌' + next];
   }
   const gift = b.ghostGift;
   if (gift?.round === b.round) {
-    if (gift.to === actor) return [...from, ' 给自己加了 1 张幽魂。'];
-    if (gift.to === me) return ['你（', me, '）收到了 ', actor, ' 送来的 1 张幽魂。'];
-    return [...from, ' 将 1 张幽魂交给了 ', gift.to, '。'];
+    if (gift.to === actor) return [from, ' 给', recipient('自己'), '加了 1 张幽魂。'];
+    if (gift.to === me) return [to(me), '收到了 ', initiator(seatName(actor, names)), ' 送来的 1 张幽魂。'];
+    return [from, ' 将 1 张幽魂交给了 ', to(gift.to), '。'];
   }
   if (b.inspection) {
     if (b.inspection !== 'selected') {
-      if (me === actor) return ['你偷看了' + b.inspectedSeat + '号的' + b.inspectedFace + '牌。'];
-      if (b.myHandInspected) return [actor + '号偷看了你的', {card: '【' + b.inspectedFace + '】'}, '。'];
-      return [actor + '号偷看了一张' + b.inspectedSeat + '号的手牌。'];
+      const owner = recipient(b.inspectedSeat + '号');
+      if (me === actor) return [initiator('你'), '偷看了', owner, '的', inspectedCard(b.inspectedFace), '牌。'];
+      if (b.myHandInspected) return [initiator(actor + '号'), '偷看了', recipient('你'), '的', inspectedCard(b.inspectedFace), '。'];
+      return [initiator(actor + '号'), '偷看了一张', owner, '的手牌。'];
     }
-    if (actor === me) return [...from, ' 正在抽看 ', b.peekTarget, ' 的手牌，请抽一张。'];
-    return b.myHandInspected ? [] : [...from, ' 准备抽看一张手牌。'];
+    if (actor === me) return [from, ' 正在抽看 ', to(b.peekTarget), ' 的手牌，请抽一张。'];
+    return b.myHandInspected ? [] : [from, ' 准备抽看一张手牌。'];
   }
   if ((b.spell === 3 || b.spell === 4) && played) {
     const neighbor = (actor - 1 + (b.spell === 3 ? -1 : 1) + played.length) % played.length + 1;
-    return [...from, ' 发动随机出牌，', ...who(neighbor),
+    return [from, ' 发动随机出牌，', to(neighbor),
       b.plays[neighbor - 1] === '已盖牌' ? ' 已随机盖下 1 张手牌。' : ' 没有手牌可出。'];
   }
   if (b.spell === 8 && played) {
     const adjacent = b.seats.flatMap((s, i) => s.forced ? [i + 1] : []);
-    if (adjacent.length === 2) return [...from, ' 发动水晶，', ...who(adjacent[0]), ' 和 ',
-      ...who(adjacent[1]), ' 有牌必须出。', ...(adjacent.includes(me) && match.prompt && kind === '秘密出牌' ? ['请选择一张手牌。'] : [])];
+    if (adjacent.length === 2) return [from, ' 发动水晶，', to(adjacent[0]), ' 和 ',
+      to(adjacent[1]), ' 有牌必须出。', ...(adjacent.includes(me) && match.prompt && kind === '秘密出牌' ? ['请选择一张手牌。'] : [])];
   }
   if (b.spell === 5 && b.linked.length) {
     const [first, second] = b.linked;
-    if (!second) return [...from, ' 选定 ', ...who(first), actor === me ? '，请选择第二位绑定对象。' : '，正在选择第二人。'];
-    const parts = [...from, ' 绑定了 ', ...who(first), ' 和 ', ...who(second), '。'];
+    if (!second) return [from, ' 选定 ', to(first), actor === me ? '，请选择第二位绑定对象。' : '，正在选择第二人。'];
+    const parts = [from, ' 绑定了 ', to(first), ' 和 ', to(second), '。'];
     if (b.linked.includes(me) && match.prompt && kind === '秘密出牌') {
       const choices = match.prompt.choices;
-      parts.push(choices.every(c => c.id === 'pass') ? '另一席没出牌，请选择不出牌。'
-        : choices.some(c => c.id === 'pass') ? '请决定是否出牌。' : '另一席已出牌，请盖一张牌。');
+      if (choices.every(c => c.id === 'pass')) parts.push(recipient('另一席'), '没出牌，请选择不出牌。');
+      else if (choices.some(c => c.id === 'pass')) parts.push('请决定是否出牌。');
+      else parts.push(recipient('另一席'), '已出牌，请盖一张牌。');
     }
     return parts;
   }
   if (b.spell === 10 && b.revealed) return b.swapUnrecorded ? ['本轮换牌阶段已结束。']
-    : [...from, ' 的换牌阶段已结束，本轮没有换牌。'];
-  if (b.spell === 2 && b.revealed) return [...from, ' 发动的水晶让本轮盖牌按出牌顺序公开。'];
-  if (b.spell === 6 && played && !b.revealed) return [...from,
+    : [from, ' 的换牌阶段已结束，本轮没有换牌。'];
+  if (b.spell === 2 && b.revealed) return [from, ' 发动的水晶让本轮盖牌按出牌顺序公开。'];
+  if (b.spell === 6 && played && !b.revealed) return [from,
     actor === me && match.prompt ? ' 最后行动，请决定是否出牌。' : ' 将在本轮最后决定是否出牌。'];
-  if (seesDarkSignals(b)) return ['亮起的两位玩家分别是白蔷薇和司教。'];
+  if (seesDarkSignals(b)) return [recipient('亮起的两位玩家'), '分别是', recipient('白蔷薇'), '和', recipient('司教'), '。'];
   if (actor === me && match.prompt && !['传递奉献硬币','准备闭眼'].includes(kind) && !b.night) {
     const hint = skillPrompt(match, names);
-    if (hint) return [...from, ' · ' + hint];
+    if (hint) return [from, ' · ' + hint];
   }
   return [];
 }
@@ -223,7 +235,7 @@ function announcementParts(match, me, names) {
 const announcements = new WeakMap();
 export function paintAnnouncement(node, match, names, me, gameKey) {
   const parts = announcementParts(match, me, names);
-  const labels = parts.map(part => typeof part === 'number' ? seatName(part, names) : part.card ?? part);
+  const labels = parts.map(partText);
   const text = labels.join('');
   const key = JSON.stringify([gameKey, match?.board?.round, text]);
   const prior = announcements.get(node);
@@ -257,9 +269,8 @@ export function paintAnnouncement(node, match, names, me, gameKey) {
   visual.setAttribute('aria-hidden', 'true');
   node.append(accessible, visual);
   const chunks = parts.map((part, index) => {
-    const element = typeof part === 'number' ? playerName(part, names) : document.createElement(part.card ? 'strong' : 'span');
-    if (part.card) element.className = 'inspected-face';
-    if (typeof part === 'number' && part !== match.board.coin) element.classList.add('event-target');
+    const element = document.createElement(part.style ? 'strong' : 'span');
+    if (part.style) element.className = part.style;
     const letters = Array.from(labels[index]);
     const ink = document.createTextNode('');
     element.replaceChildren(ink);
