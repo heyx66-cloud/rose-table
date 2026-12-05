@@ -41,8 +41,11 @@ let leaveGame;
 let polling = false;
 let clockOffset = 0;
 let paintedClockOffset = 0;
-let actionPending = false;
+let actionPending;
 let actionFailure;
+let submissionNumber = 0;
+let readNumber = 0;
+const responseTimes = new WeakMap();
 let timer;
 let pollDue = 0;
 let paintedCue;
@@ -124,6 +127,7 @@ function roomURL(code) {
 }
 
 async function request(path, bearer, payload = {}) {
+  const order = ++readNumber;
   if (roomCode && bearer === token && path.startsWith('/' + roomCode + '/')) {
     payload = {...payload, cueClient, cueScreen:!document.hidden, cueGame:view?.game, cuePhase:view?.match?.phase ?? 0,
       cueRead:Boolean(paintedCue && paintedCue.room === roomCode && paintedCue.cueGame === view?.game && paintedCue.cuePhase === view?.match?.phase)};
@@ -147,7 +151,7 @@ async function request(path, bearer, payload = {}) {
       return null;
     });
     const serverTime = Number(response.headers.get('X-Rose-Time'));
-    if (serverTime) clockOffset = serverTime - Date.now();
+    if (data && typeof data === 'object') responseTimes.set(data, {order, serverTime, offset:serverTime - Date.now()});
   } catch {
     throw new Error(controller.signal.aborted ? '连接超时，请再试一次' : '连接中断，请再试一次');
   } finally {
@@ -178,6 +182,7 @@ async function recoverLastNickname() {
 }
 
 function showEntry(message = '') {
+  actionPending = undefined;
   updateResult();
   element('loading').hidden = true;
   element('room').hidden = true;
@@ -585,22 +590,40 @@ function updateChoiceControls() {
   }
 }
 
+function confirmsAction(next, attempt) {
+  const receipt = next.match?.ownAction;
+  return receipt && attempt?.operation === 'action' && next.room === attempt.room &&
+    next.game === attempt.payload.game && next.self.number === attempt.seat &&
+    receipt.phase === attempt.payload.phase && receipt.choice === attempt.payload.choice &&
+    receipt.actionId === attempt.payload.actionId;
+}
+
 function paintActionFailure() {
   if (actionFailure && view) {
     const { operation, payload } = actionFailure;
     const { match, matchUnavailable } = view;
-    const resolved = matchUnavailable || view.game !== payload.game ||
+    const resolved = (matchUnavailable && operation !== 'action') || view.game !== payload.game ||
       (operation === 'start' && match) ||
-      (operation === 'ready' && (match || view.self.readyRevision !== payload.revision)) ||
-      (operation === 'action' && (!match || match.phase !== payload.phase || !match.prompt));
+      (operation === 'ready' && (match || view.self.readyRevision !== payload.revision));
     if (resolved) actionFailure = undefined;
   }
   setMessage('room-error', actionFailure?.message);
 }
 
 function accept(next) {
-  if (view && next.revision < view.revision) return;
-  if (view && next.game !== view.game) {
+  if (view && (next.room !== view.room || next.game < view.game || next.revision < view.revision)) return;
+  const timing = responseTimes.get(next);
+  const previous = responseTimes.get(view);
+  if (view && next.revision === view.revision && timing && previous &&
+      (timing.serverTime && previous.serverTime && timing.serverTime !== previous.serverTime
+        ? timing.serverTime < previous.serverTime : timing.order < previous.order)) return;
+  if (timing?.serverTime) clockOffset = timing.offset;
+  const newGame = view && next.game !== view.game;
+  const release = actionPending && (newGame || confirmsAction(next, actionPending));
+  const clearFailure = actionFailure && (newGame || confirmsAction(next, actionFailure));
+  if (release) actionPending = undefined;
+  if (clearFailure) actionFailure = undefined;
+  if (newGame) {
     selectedPlay = selectedSeat = selectionPhase = paintedMatch = undefined;
     element('match-history').open = false;
     element('spell-guide').hidden = true;
@@ -609,7 +632,7 @@ function accept(next) {
   }
   const previousInterval = pollInterval();
   // Presence and rematch availability can change even at the same revision.
-  const unchanged = connected && view &&
+  const unchanged = !release && !clearFailure && connected && view &&
     JSON.stringify({...view, revision: next.revision}) === JSON.stringify(next);
   view = next;
   connected = true;
@@ -678,11 +701,12 @@ function schedulePoll(milliseconds = pollInterval()) {
 async function poll() {
   if (!view || polling || leaving) return;
   polling = true;
+  const initialView = view, initialSubmission = submissionNumber;
   try {
     const next = await request(`/${roomCode}/state`, token);
     if (!leaving) accept(next);
   } catch (error) {
-    if (leaving) return;
+    if (leaving || view !== initialView || submissionNumber !== initialSubmission) return;
     connected = false;
     if ([401, 404, 410].includes(error.status)) {
       clearSeat();
@@ -758,20 +782,32 @@ function paintPendingControls(operation) {
 
 async function submitRoom(operation, payload) {
   if (leaving || actionPending || !view || !connected) return;
-  actionPending = true;
   payload = {...payload, game:view.game};
+  if (operation === 'action') {
+    const retry = actionFailure?.payload;
+    const sameIntent = actionFailure?.room === roomCode && actionFailure.seat === view.self.number &&
+      retry.game === payload.game && retry.phase === payload.phase && retry.choice === payload.choice;
+    payload.actionId = sameIntent ? retry.actionId : crypto.randomUUID();
+  }
+  const attempt = {operation, payload, room:roomCode, seat:view.self.number};
+  submissionNumber++;
+  actionPending = attempt;
   actionFailure = undefined;
   paintActionFailure();
   paintPendingControls(operation);
   try {
-    accept(await request(`/${roomCode}/${operation}`, token, payload));
+    const next = await request(`/${roomCode}/${operation}`, token, payload);
+    if (actionPending === attempt) accept(next);
   } catch (error) {
-    actionFailure = { operation, payload, message: error.message };
+    if (actionPending !== attempt) return;
+    actionFailure = {...attempt, message:error.message};
     paintActionFailure();
     schedulePoll(0);
   } finally {
-    actionPending = false;
-    if (view) paintPendingControls(operation);
+    if (actionPending === attempt) {
+      actionPending = undefined;
+      if (view) paintPendingControls(operation);
+    }
   }
 }
 
